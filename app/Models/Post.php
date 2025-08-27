@@ -35,4 +35,16 @@ class Post extends Model
     {
         return $this->morphMany(\App\Models\Like::class, 'likeable');
     }
+
+    // A post has many comments
+    public function comments()
+    {
+        return $this->hasMany(Comment::class);
+    }
+
+    // A post has top-level comments (no parent)
+    public function topLevelComments()
+    {
+        return $this->hasMany(Comment::class)->whereNull('parent_id');
+    }
 }
