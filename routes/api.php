@@ -2,12 +2,13 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PostController;
+use App\Http\Controllers\LikeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public Routes
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login']);
+Route::post('/login', [AuthController::class, 'login'])->name('login'); // ← Added ->name('login')
 
 // Protected Routes (Require Auth Token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -18,6 +19,10 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
     
-    // Post Routes <- THIS IS THE CRITICAL LINE
+    // Post Routes
     Route::apiResource('/posts', PostController::class);
+
+    // Like Routes
+    Route::post('/posts/{post}/like', [LikeController::class, 'toggleLike']);
+    Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
 });
