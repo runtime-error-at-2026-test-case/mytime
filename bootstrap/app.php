@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Auth\AuthenticationException;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,11 +13,19 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // Disable CSRF protection for all routes (Critical for API)
-        $middleware->validateCsrfTokens(except: [
-            '*',
-        ]);
-    })
+    // Disable CSRF protection for all routes
+    $middleware->validateCsrfTokens(except: [
+        '*',
+    ]);
+    
+    // Enable CORS for all routes (make sure this line exists)
+    $middleware->append(\Illuminate\Http\Middleware\HandleCors::class);
+})
     ->withExceptions(function (Exceptions $exceptions) {
-        //
+        // Handle authentication exceptions for API
+        $exceptions->renderable(function (AuthenticationException $e, $request) {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => 'Unauthenticated.'], 401);
+            }
+        });
     })->create();

@@ -3,14 +3,13 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\LikeController;
-use App\Http\Controllers\CommentController;
-use App\Http\Controllers\FollowController; // <-- ADD THIS IMPORT
+use App\Http\Controllers\CommentController; // <-- MAKE SURE THIS IMPORT IS AT THE TOP
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public Routes
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login'])->name('login');
+Route::post('/login', [AuthController::class, 'login'])->name('login'); // Added ->name('login') to fix the earlier exception
 
 // Protected Routes (Require Auth Token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -20,26 +19,20 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
-    
+
     // Post Routes
     Route::apiResource('/posts', PostController::class);
 
     // Like Routes
-    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike']);
-    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike']);
+    Route::post('/posts/{post}/like', [LikeController::class, 'toggleLike']);
     Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
-    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes']);
 
-    // Comment Routes
+    // --- COMMENT ROUTES (ADD THESE LINES) --- //
+    // Get all comments for a specific post
     Route::get('/posts/{post}/comments', [CommentController::class, 'index']);
+    // Create a new comment on a post
     Route::post('/posts/{post}/comments', [CommentController::class, 'store']);
-    Route::put('/comments/{comment}', [CommentController::class, 'update']);
+    // Delete one of your own comments
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
-    Route::get('/comments/{comment}/replies', [CommentController::class, 'getReplies']);
-
-    // Follow Routes <- ADD THESE NEW ROUTES
-    Route::post('/users/{user}/follow', [FollowController::class, 'toggleFollow']);
-    Route::get('/users/{user}/followers', [FollowController::class, 'getFollowers']);
-    Route::get('/users/{user}/followings', [FollowController::class, 'getFollowings']);
-    Route::get('/users/{user}/follow-status', [FollowController::class, 'checkFollowStatus']);
+    // --- END COMMENT ROUTES --- //
 });

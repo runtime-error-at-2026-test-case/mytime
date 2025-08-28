@@ -64,7 +64,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
-        return response()->noContent(); // Returns 204
+        return response()->noContent();
     }
 
     public function updateProfile(Request $request)
