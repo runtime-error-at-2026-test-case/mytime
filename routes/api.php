@@ -25,8 +25,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('/posts', PostController::class);
 
     // Like Routes
-    Route::post('/posts/{post}/like', [LikeController::class, 'toggleLike']);
+    // Like Routes - Polymorphic (Posts & Comments)
+    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike']);
     Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
+    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike']);
+    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes']);
 
     // --- COMMENT ROUTES (ADD THESE LINES) --- //
     // Get all comments for a specific post
@@ -39,4 +42,38 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Image Upload Route
     Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
+});
+
+// Add these test routes at the BOTTOM of routes/api.php
+// Cloudinary Debug Routes
+Route::get('/debug-cloudinary', function () {
+    try {
+        $config = [
+            'cloud_name' => config('cloudinary.cloud_name'),
+            'api_key' => config('cloudinary.api_key'), 
+            'api_secret' => config('cloudinary.api_secret'),
+            'url' => env('CLOUDINARY_URL'),
+            'cloudinary_config' => config('cloudinary')
+        ];
+        
+        return response()->json($config);
+    } catch (\Exception $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
+});
+
+Route::get('/test-cloudinary-simple', function () {
+    try {
+        return response()->json([
+            'cloudinary_config' => config('cloudinary'),
+            'env_values' => [
+                'CLOUDINARY_CLOUD_NAME' => env('CLOUDINARY_CLOUD_NAME'),
+                'CLOUDINARY_API_KEY' => env('CLOUDINARY_API_KEY'),
+                'CLOUDINARY_API_SECRET' => env('CLOUDINARY_API_SECRET'),
+                'CLOUDINARY_URL' => env('CLOUDINARY_URL')
+            ]
+        ]);
+    } catch (\Exception $e) {
+        return response()->json(['error' => $e->getMessage()], 500);
+    }
 });

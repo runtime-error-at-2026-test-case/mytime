@@ -4,17 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Like;
 use App\Models\Post;
-use App\Models\Comment; // ← ADD THIS IMPORT
+use App\Models\Comment;
 use Illuminate\Http\Request;
 
 class LikeController extends Controller
 {
-    // Like or unlike any likeable item (post or comment)
+    // Like or unlike a post
     public function togglePostLike(Post $post, Request $request)
     {
         $user = $request->user();
         $existingLike = $post->likes()->where('user_id', $user->id)->first();
-    
+
         if ($existingLike) {
             $existingLike->delete();
             $liked = false;
@@ -24,20 +24,21 @@ class LikeController extends Controller
             $post->likes()->save($like);
             $liked = true;
         }
-    
+
         $likeCount = $post->likes()->count();
-    
+
         return response()->json([
             'liked' => $liked,
             'like_count' => $likeCount
         ]);
     }
 
+    // Like or unlike a comment
     public function toggleCommentLike(Comment $comment, Request $request)
     {
         $user = $request->user();
         $existingLike = $comment->likes()->where('user_id', $user->id)->first();
-    
+
         if ($existingLike) {
             $existingLike->delete();
             $liked = false;
@@ -47,15 +48,15 @@ class LikeController extends Controller
             $comment->likes()->save($like);
             $liked = true;
         }
-    
+
         $likeCount = $comment->likes()->count();
-    
+
         return response()->json([
             'liked' => $liked,
             'like_count' => $likeCount
         ]);
     }
-    
+
     // Get likes for a post
     public function getPostLikes(Post $post)
     {
