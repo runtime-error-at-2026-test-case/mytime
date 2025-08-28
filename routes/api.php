@@ -3,7 +3,8 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\PostController;
 use App\Http\Controllers\LikeController;
-use App\Http\Controllers\CommentController; // <-- MAKE SURE THIS IMPORT IS AT THE TOP
+use App\Http\Controllers\CommentController;
+use App\Http\Controllers\CloudinaryController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
@@ -35,4 +36,7 @@ Route::middleware('auth:sanctum')->group(function () {
     // Delete one of your own comments
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
     // --- END COMMENT ROUTES --- //
+
+    // Image Upload Route
+    Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
 });

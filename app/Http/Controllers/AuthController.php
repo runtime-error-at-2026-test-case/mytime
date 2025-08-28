@@ -75,6 +75,7 @@ class AuthController extends Controller
             'name' => 'sometimes|string|max:255',
             'username' => 'sometimes|string|max:255|unique:users,username,'.$user->id,
             'bio' => 'nullable|string',
+            'image_url' => 'nullable|string', // Added for Cloudinary image URLs
         ]);
 
         $user->update($validatedData);

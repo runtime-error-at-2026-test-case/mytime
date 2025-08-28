@@ -4,88 +4,65 @@ namespace App\Http\Controllers;
 
 use App\Models\Comment;
 use App\Models\Post;
-use Illuminate\Http\Request;
+use Illuminate\Http\Request; // <-- Make sure this import exists
+use Illuminate\Support\Facades\Validator;
 
 class CommentController extends Controller
 {
-    // Get comments for a post (with replies)
+    // Get comments for a post
     public function index(Post $post)
     {
+        // Load top-level comments, their user info, their replies, and the replies' user info
         $comments = $post->topLevelComments()
-            ->with(['user:id,name,username', 
-                   'replies.user:id,name,username', 
-                   'replies.replies.user:id,name,username', // Nested replies
-                   'likes'])
+            ->with(['user:id,name,username', 'replies.user:id,name,username'])
+            ->latest()
             ->get();
 
         return response()->json($comments);
     }
 
-    // Create a new comment or reply
+    // Create a new comment OR a reply
     public function store(Request $request, Post $post)
     {
-        $validatedData = $request->validate([
-            'content' => 'required|string|max:500',
-            'parent_id' => 'nullable|exists:comments,id'
+        // Validate the request
+        $validator = Validator::make($request->all(), [
+            'content' => 'required|string|max:1000',
+            'parent_id' => 'nullable|exists:comments,id' // Ensures parent_id is a valid comment ID if provided
         ]);
 
-        // Check if parent comment belongs to the same post
-        if (isset($validatedData['parent_id'])) {
-            $parentComment = Comment::find($validatedData['parent_id']);
-            if ($parentComment->post_id !== $post->id) {
-                return response()->json(['error' => 'Parent comment does not belong to this post'], 400);
-            }
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $comment = $post->comments()->create([
-            'user_id' => $request->user()->id,
-            'content' => $validatedData['content'],
-            'parent_id' => $validatedData['parent_id'] ?? null
-        ]);
+        // Create the comment
+        $comment = new Comment();
+        $comment->content = $request->input('content');
+        $comment->user_id = $request->user()->id;
+        $comment->post_id = $post->id;
 
+        // Check if this is a reply
+        if ($request->has('parent_id') && $request->input('parent_id') !== null) {
+            $comment->parent_id = $request->input('parent_id');
+        }
+
+        $comment->save();
+
+        // Load the user relationship to send back with the response
         $comment->load('user:id,name,username');
 
-        return response()->json($comment, 201);
+        return response()->json($comment, 201); // 201: Created
     }
 
-    // Update a comment
-    public function update(Request $request, Comment $comment)
+    // Delete a comment
+    public function destroy(Request $request, Comment $comment) // <-- Changed here
     {
-        if ($comment->user_id !== $request->user()->id) {
+        // Authorization: Check if the authenticated user owns the comment
+        if ($comment->user_id !== $request->user()->id) { // <-- Changed here
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $validatedData = $request->validate([
-            'content' => 'required|string|max:500'
-        ]);
-
-        $comment->update($validatedData);
-        $comment->load('user:id,name,username');
-
-        return response()->json($comment);
-    }
-
-    // Delete a comment and its replies
-    public function destroy(Request $request, Comment $comment)
-    {
-        if ($comment->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
-
-        // Delete all replies first (if any)
-        $comment->replies()->delete();
         $comment->delete();
 
-        return response()->json(['message' => 'Comment and replies deleted successfully']);
-    }
-
-    // Get replies for a specific comment
-    public function getReplies(Comment $comment)
-    {
-        $replies = $comment->replies()
-            ->with(['user:id,name,username', 'replies.user:id,name,username', 'likes'])
-            ->get();
-
-        return response()->json($replies);
+        return response()->json(['message' => 'Comment deleted successfully']);
     }
 }
