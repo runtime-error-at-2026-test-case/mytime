@@ -23,6 +23,8 @@ class AuthController extends Controller
             'username' => $validatedData['username'],
             'email' => $validatedData['email'],
             'password' => Hash::make($validatedData['password']),
+            'bio' => $request->input('bio', null), // Added bio field
+            'image_url' => $request->input('image_url', null), // Added image_url field
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
@@ -51,7 +53,7 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->tokens()->delete();
+        // REMOVED: $user->tokens()->delete(); // Allow multiple device login
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
@@ -64,7 +66,7 @@ class AuthController extends Controller
     public function logout(Request $request)
     {
         $request->user()->currentAccessToken()->delete();
-        return response()->noContent();
+        return response()->json(['message' => 'Logged out successfully']);
     }
 
     public function updateProfile(Request $request)
@@ -74,14 +76,14 @@ class AuthController extends Controller
         $validatedData = $request->validate([
             'name' => 'sometimes|string|max:255',
             'username' => 'sometimes|string|max:255|unique:users,username,'.$user->id,
-            'bio' => 'nullable|string',
-            'image_url' => 'nullable|string', // Added for Cloudinary image URLs
+            'bio' => 'nullable|string|max:500',
+            'image_url' => 'nullable|url|max:500', // Added validation
         ]);
 
         $user->update($validatedData);
 
         return response()->json([
-            'user' => $user,
+            'user' => $user->fresh(), // Get updated user data
             'message' => 'Profile updated successfully!'
         ]);
     }

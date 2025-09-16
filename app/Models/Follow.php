@@ -12,6 +12,9 @@ class Follow extends Model
 
     protected $fillable = ['follower_id', 'following_id'];
 
+    // Prevent mass assignment of timestamps
+    protected $guarded = ['created_at', 'updated_at'];
+
     // The user who is following (follower)
     public function follower(): BelongsTo
     {
@@ -22,5 +25,29 @@ class Follow extends Model
     public function following(): BelongsTo
     {
         return $this->belongsTo(User::class, 'following_id');
+    }
+
+    // Scope for follows from a specific user
+    public function scopeFromUser($query, $userId)
+    {
+        return $query->where('follower_id', $userId);
+    }
+
+    // Scope for follows to a specific user
+    public function scopeToUser($query, $userId)
+    {
+        return $query->where('following_id', $userId);
+    }
+
+    // Get follow date in human readable format
+    public function getFollowDateAttribute()
+    {
+        return $this->created_at->diffForHumans();
+    }
+
+    // Check if follow is recent (within 24 hours)
+    public function isRecent()
+    {
+        return $this->created_at->gt(now()->subDay());
     }
 }

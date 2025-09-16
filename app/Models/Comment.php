@@ -12,18 +12,28 @@ class Comment extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['user_id', 'post_id', 'content', 'parent_id'];
+    protected $fillable = [
+        'user_id', 
+        'post_id', 
+        'content', 
+        'parent_id',
+        'image_url'
+    ];
 
-    // A comment belongs to a user
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
-    // A comment belongs to a post
     public function post(): BelongsTo
     {
         return $this->belongsTo(Post::class);
+    }
+
+    // A comment can have likes (POLYMORPHIC)
+    public function likes(): MorphMany
+    {
+        return $this->morphMany(Like::class, 'likeable');
     }
 
     // A comment can have parent (for replies)
@@ -38,9 +48,56 @@ class Comment extends Model
         return $this->hasMany(Comment::class, 'parent_id');
     }
 
-    // A comment can have likes (polymorphic)
-    public function likes(): MorphMany
+    // Check if comment is a reply
+    public function isReply()
     {
-        return $this->morphMany(Like::class, 'likeable');
+        return !is_null($this->parent_id);
+    }
+
+    // Check if comment has replies
+    public function hasReplies()
+    {
+        return $this->replies()->exists();
+    }
+
+    // Get like count
+    public function getLikesCountAttribute()
+    {
+        return $this->likes()->count();
+    }
+
+    // Get replies count
+    public function getRepliesCountAttribute()
+    {
+        return $this->replies()->count();
+    }
+
+    // Scope for top-level comments (no parent)
+    public function scopeTopLevel($query)
+    {
+        return $query->whereNull('parent_id');
+    }
+
+    // Scope for replies
+    public function scopeReplies($query)
+    {
+        return $query->whereNotNull('parent_id');
+    }
+
+    // Load nested replies recursively
+    public function loadNestedReplies($depth = 3)
+    {
+        if ($depth <= 0) return $this;
+        
+        $this->load(['replies.user', 'replies' => function ($query) use ($depth) {
+            $query->withCount(['likes', 'replies']);
+            if ($depth > 1) {
+                $query->with(['replies' => function ($q) use ($depth) {
+                    $q->with('user')->withCount(['likes', 'replies']);
+                }]);
+            }
+        }]);
+
+        return $this;
     }
 }

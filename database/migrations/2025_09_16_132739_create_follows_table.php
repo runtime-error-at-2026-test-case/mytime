@@ -14,8 +14,11 @@ return new class extends Migration
             $table->foreignId('following_id')->constrained('users')->onDelete('cascade');
             $table->timestamps();
             
-            // Prevent duplicate follows
+            // Prevent duplicate follows and add indexes
             $table->unique(['follower_id', 'following_id']);
+            $table->index('follower_id');
+            $table->index('following_id');
+            $table->index('created_at');
         });
     }
 

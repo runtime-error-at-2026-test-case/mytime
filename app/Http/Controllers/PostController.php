@@ -2,78 +2,83 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Post; // <-- Make sure this import exists
+use App\Models\Post;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Validator;
 
 class PostController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        // Eager load the user relationship and paginate the results
-        $posts = Post::with('user:id,name,username')->latest()->paginate(15);
+        $posts = Post::with([
+                'user:id,name,username,image_url',
+                'likes.user:id,name,username',
+                'comments.user:id,name,username'
+            ])
+            ->withCount(['likes', 'comments'])
+            ->latest()
+            ->paginate(15); // FIXED: Changed back to paginate(15) for consistency
+
         return response()->json($posts);
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-        $validatedData = $request->validate([
+        $validator = Validator::make($request->all(), [
             'content' => 'required|string|max:500',
-            'image' => 'nullable|string',
+            'image_url' => 'nullable|url|max:500',
         ]);
 
-        // Create post associated with the authenticated user
-        $post = $request->user()->posts()->create($validatedData);
-    
-        // Load user relationship for the response
-        $post->load('user:id,name,username');
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
 
-        return response()->json($post, 201); // 201: Created
+        $post = $request->user()->posts()->create($request->all());
+    
+        $post->load('user:id,name,username,image_url');
+        $post->loadCount(['likes', 'comments']);
+
+        return response()->json($post, 201);
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(Post $post) // <-- Use Route Model Binding
+    public function show(Post $post)
     {
-        // Eager load the user and likes count for the single post
-        $post->load('user:id,name,username');
-        // Optionally load comments count or other details here later
+        $post->load([
+            'user:id,name,username,image_url',
+            'likes.user:id,name,username',
+            'comments.user:id,name,username',
+            'comments.replies.user:id,name,username'
+        ]);
+        $post->loadCount(['likes', 'comments']);
+    
         return response()->json($post);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, Post $post) // <-- Use Route Model Binding
+    public function update(Request $request, Post $post)
     {
-        // Authorization: Check if the authenticated user owns the post
         if ($post->user_id !== $request->user()->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
-        $validatedData = $request->validate([
-            'content' => 'sometimes|string|max:500', // 'sometimes' means validate only if present
-            'image' => 'nullable|string',
+        $validator = Validator::make($request->all(), [
+            'content' => 'sometimes|string|max:500',
+            'image_url' => 'nullable|url|max:500',
         ]);
 
-        $post->update($validatedData);
-        $post->load('user:id,name,username'); // Reload user data for the response
+        if ($validator->fails()) {
+            return response()->json(['errors' => $validator->errors()], 422);
+        }
+
+        $post->update($request->all());
+        
+        $post->load('user:id,name,username,image_url');
+        $post->loadCount(['likes', 'comments']);
 
         return response()->json($post);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(Request $request, Post $post) // <-- Use Route Model Binding & Request
+    public function destroy(Request $request, Post $post)
     {
-        // Authorization: Check if the authenticated user owns the post
         if ($post->user_id !== $request->user()->id) {
             return response()->json(['message' => 'Unauthorized'], 403);
         }
@@ -81,5 +86,17 @@ class PostController extends Controller
         $post->delete();
 
         return response()->json(['message' => 'Post deleted successfully']);
+    }
+
+    // Additional method to get user's specific posts
+    public function userPosts($userId)
+    {
+        $posts = Post::where('user_id', $userId)
+                    ->with(['user:id,name,username,image_url'])
+                    ->withCount(['likes', 'comments'])
+                    ->latest()
+                    ->get();
+
+        return response()->json($posts);
     }
 }

@@ -8,22 +8,20 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('likes', function (Blueprint $table) {
+        Schema::create('posts', function (Blueprint $table) {
             $table->id();
             $table->foreignId('user_id')->constrained()->onDelete('cascade');
-            
-            // Polymorphic columns: allow liking posts, comments, etc.
-            $table->morphs('likeable'); // This creates 'likeable_id' and 'likeable_type' columns
-            
+            $table->text('content');
+            $table->string('image_url')->nullable();
             $table->timestamps();
             
-            // Prevent duplicate likes
-            $table->unique(['user_id', 'likeable_id', 'likeable_type']);
+            $table->index('user_id');
+            $table->index('created_at');
         });
     }
 
     public function down(): void
     {
-        Schema::dropIfExists('likes');
+        Schema::dropIfExists('posts');
     }
 };

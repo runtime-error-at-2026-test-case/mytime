@@ -1,7 +1,10 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\CloudinaryController; // Add this import
+use Illuminate\Support\Facades\DB; // ADD THIS IMPORT
+use App\Http\Controllers\CloudinaryController;
+use App\Models\Post; // ADD THIS IMPORT
+use Illuminate\Http\Request; // ADD THIS IMPORT
 
 // Return a simple JSON response for the root route
 Route::get('/', function () {
@@ -53,4 +56,45 @@ Route::get('/test-cloudinary-upload', function () {
             'trace' => $e->getTraceAsString() // This will show the full error stack
         ], 500);
     }
+});
+
+Route::get('/debug-tables', function () {
+    $tables = ['comments', 'likes', 'posts'];
+    $results = [];
+    
+    foreach ($tables as $table) {
+        try {
+            $columns = DB::select("DESCRIBE $table"); // FIXED: Use DB facade
+            $results[$table] = $columns;
+        } catch (\Exception $e) {
+            $results[$table] = $e->getMessage();
+        }
+    }
+    
+    return response()->json($results);
+});
+
+// ADD THIS TEST ROUTE
+Route::get('/test-comment-like', function (Request $request) {
+    // Test basic database connection
+    try {
+        DB::connection()->getPdo();
+        $dbConnected = true;
+    } catch (\Exception $e) {
+        $dbConnected = false;
+    }
+
+    // Test basic model operations
+    try {
+        $post = Post::first();
+        $postExists = (bool) $post;
+    } catch (\Exception $e) {
+        $postExists = false;
+    }
+
+    return response()->json([
+        'database_connected' => $dbConnected,
+        'posts_exist' => $postExists,
+        'current_user' => $request->user() ? $request->user()->id : 'not logged in'
+    ]);
 });

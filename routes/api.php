@@ -5,47 +5,35 @@ use App\Http\Controllers\PostController;
 use App\Http\Controllers\LikeController;
 use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CloudinaryController;
+use App\Http\Controllers\FollowController;
+use App\Http\Controllers\UserController;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public Routes
 Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login'])->name('login'); // Added ->name('login') to fix the earlier exception
+Route::post('/login', [AuthController::class, 'login'])->name('login');
 
-// Protected Routes (Require Auth Token)
-Route::middleware('auth:sanctum')->group(function () {
-    // Auth Routes
-    Route::post('/logout', [AuthController::class, 'logout']);
-    Route::post('/profile/update', [AuthController::class, 'updateProfile']);
-    Route::get('/user', function (Request $request) {
-        return $request->user();
-    });
-
-    // Post Routes
-    Route::apiResource('/posts', PostController::class);
-
-    // Like Routes
-    // Like Routes - Polymorphic (Posts & Comments)
-    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike']);
-    Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
-    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike']);
-    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes']);
-
-    // --- COMMENT ROUTES (ADD THESE LINES) --- //
-    // Get all comments for a specific post
-    Route::get('/posts/{post}/comments', [CommentController::class, 'index']);
-    // Create a new comment on a post
-    Route::post('/posts/{post}/comments', [CommentController::class, 'store']);
-    // Delete one of your own comments
-    Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
-    // --- END COMMENT ROUTES --- //
-
-    // Image Upload Route
-    Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
+// User profile route (public - so anyone can view profiles)
+Route::get('/users/{username}/profile', function (Request $request, $username) {
+    $user = User::where('username', $username)
+                ->withCount(['followers', 'followings', 'posts'])
+                ->firstOrFail();
+    
+    // Check if current user follows this user (if authenticated)
+    $isFollowing = false;
+    if ($request->user()) {
+        $isFollowing = $request->user()->isFollowing($user);
+    }
+    
+    return response()->json([
+        'user' => $user,
+        'is_following' => $isFollowing
+    ]);
 });
 
-// Add these test routes at the BOTTOM of routes/api.php
-// Cloudinary Debug Routes
+// Cloudinary Debug Routes (public)
 Route::get('/debug-cloudinary', function () {
     try {
         $config = [
@@ -76,4 +64,46 @@ Route::get('/test-cloudinary-simple', function () {
     } catch (\Exception $e) {
         return response()->json(['error' => $e->getMessage()], 500);
     }
+});
+
+// Protected Routes (Require Auth Token)
+Route::middleware('auth:sanctum')->group(function () {
+    // Auth Routes
+    Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/profile/update', [AuthController::class, 'updateProfile']);
+    Route::get('/user', function (Request $request) {
+        return $request->user();
+    });
+
+    // Post Routes
+    Route::apiResource('/posts', PostController::class);
+
+    // Like Routes
+    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike']);
+    Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
+    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike']);
+    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes']);
+
+    // Comment Routes
+    Route::get('/posts/{post}/comments', [CommentController::class, 'index']);
+    Route::post('/posts/{post}/comments', [CommentController::class, 'store']);
+    Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
+    Route::get('/user/comments', [CommentController::class, 'userComments']);
+    Route::get('/users/{user}/comments', [CommentController::class, 'userCommentsById']);
+
+    // Change from {user} to {userIdentifier} to match FollowController
+    Route::post('/users/{userIdentifier}/follow', [FollowController::class, 'toggleFollow']);
+    Route::get('/users/{userIdentifier}/followers', [FollowController::class, 'getFollowers']);
+    Route::get('/users/{userIdentifier}/followings', [FollowController::class, 'getFollowings']);
+    Route::get('/users/{userIdentifier}/follow-status', [FollowController::class, 'checkFollowStatus']);
+
+    // Users discovery route
+    Route::get('/users', [UserController::class, 'index']);
+    
+    // Additional user routes
+    Route::get('/users/{user}', [UserController::class, 'show']);
+    Route::get('/users/{username}/posts', [UserController::class, 'userPosts']);
+
+    // Image Upload Route
+    Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
 });

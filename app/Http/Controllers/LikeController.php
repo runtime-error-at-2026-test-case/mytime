@@ -9,73 +9,112 @@ use Illuminate\Http\Request;
 
 class LikeController extends Controller
 {
-    // Like or unlike a post
     public function togglePostLike(Post $post, Request $request)
-    {
+{
+    try {
         $user = $request->user();
-        $existingLike = $post->likes()->where('user_id', $user->id)->first();
+        
+        // Check if already liked using polymorphic relationship
+        $existingLike = Like::where('user_id', $user->id)
+                          ->where('likeable_id', $post->id)
+                          ->where('likeable_type', Post::class)
+                          ->first();
 
         if ($existingLike) {
+            // Unlike
             $existingLike->delete();
             $liked = false;
         } else {
-            $like = new Like();
-            $like->user_id = $user->id;
-            $post->likes()->save($like);
+            // Like
+            Like::create([
+                'user_id' => $user->id,
+                'likeable_id' => $post->id,
+                'likeable_type' => Post::class
+            ]);
             $liked = true;
         }
 
-        $likeCount = $post->likes()->count();
+        // Get updated count using polymorphic relationship
+        $likeCount = Like::where('likeable_id', $post->id)
+                       ->where('likeable_type', Post::class)
+                       ->count();
 
         return response()->json([
             'liked' => $liked,
             'like_count' => $likeCount
         ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => 'Failed to toggle like',
+            'message' => $e->getMessage()
+        ], 500);
     }
+}
 
-    // Like or unlike a comment
     public function toggleCommentLike(Comment $comment, Request $request)
-    {
+{
+    try {
         $user = $request->user();
-        $existingLike = $comment->likes()->where('user_id', $user->id)->first();
+        
+        // Check if already liked using polymorphic relationship
+        $existingLike = Like::where('user_id', $user->id)
+                          ->where('likeable_id', $comment->id)
+                          ->where('likeable_type', Comment::class)
+                          ->first();
 
         if ($existingLike) {
             $existingLike->delete();
             $liked = false;
         } else {
-            $like = new Like();
-            $like->user_id = $user->id;
-            $comment->likes()->save($like);
+            Like::create([
+                'user_id' => $user->id,
+                'likeable_id' => $comment->id,
+                'likeable_type' => Comment::class
+            ]);
             $liked = true;
         }
 
-        $likeCount = $comment->likes()->count();
+        $likeCount = Like::where('likeable_id', $comment->id)
+                       ->where('likeable_type', Comment::class)
+                       ->count();
 
         return response()->json([
             'liked' => $liked,
             'like_count' => $likeCount
         ]);
+        
+    } catch (\Exception $e) {
+        return response()->json([
+            'error' => 'Failed to toggle like',
+            'message' => $e->getMessage()
+        ], 500);
     }
+}
 
-    // Get likes for a post
     public function getPostLikes(Post $post)
-    {
-        $likes = $post->likes()->with('user:id,name,username')->get();
-        
-        return response()->json([
-            'likes' => $likes,
-            'like_count' => $likes->count()
-        ]);
-    }
+{
+    $likes = Like::where('likeable_id', $post->id)
+               ->where('likeable_type', Post::class)
+               ->with('user:id,name,username,image_url')
+               ->get();
+    
+    return response()->json([
+        'likes' => $likes,
+        'like_count' => $likes->count()
+    ]);
+}
 
-    // Get likes for a comment
     public function getCommentLikes(Comment $comment)
-    {
-        $likes = $comment->likes()->with('user:id,name,username')->get();
-        
-        return response()->json([
-            'likes' => $likes,
-            'like_count' => $likes->count()
-        ]);
-    }
+{
+    $likes = Like::where('likeable_id', $comment->id)
+               ->where('likeable_type', Comment::class)
+               ->with('user:id,name,username,image_url')
+               ->get();
+    
+    return response()->json([
+        'likes' => $likes,
+        'like_count' => $likes->count()
+    ]);
+}
 }
