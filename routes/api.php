@@ -75,7 +75,7 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
 
-    // Post Routes
+    // Post Routes - UPDATED: Now handles image uploads directly
     Route::apiResource('/posts', PostController::class);
 
     // Like Routes
@@ -91,7 +91,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user/comments', [CommentController::class, 'userComments']);
     Route::get('/users/{user}/comments', [CommentController::class, 'userCommentsById']);
 
-    // Change from {user} to {userIdentifier} to match FollowController
+    // Follow Routes
     Route::post('/users/{userIdentifier}/follow', [FollowController::class, 'toggleFollow']);
     Route::get('/users/{userIdentifier}/followers', [FollowController::class, 'getFollowers']);
     Route::get('/users/{userIdentifier}/followings', [FollowController::class, 'getFollowings']);
@@ -104,6 +104,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{user}', [UserController::class, 'show']);
     Route::get('/users/{username}/posts', [UserController::class, 'userPosts']);
 
-    // Image Upload Route
+    // Image Upload Route - KEPT FOR BACKWARD COMPATIBILITY (optional)
+    // You can keep this if other parts of your app still use separate image uploads
     Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
 });

@@ -5,6 +5,9 @@ namespace App\Http\Controllers;
 use App\Models\Post;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
+use Cloudinary\Cloudinary;
+use Cloudinary\Configuration\Configuration;
+use Exception;
 
 class PostController extends Controller
 {
@@ -17,7 +20,7 @@ class PostController extends Controller
             ])
             ->withCount(['likes', 'comments'])
             ->latest()
-            ->paginate(15); // FIXED: Changed back to paginate(15) for consistency
+            ->paginate(15);
 
         return response()->json($posts);
     }
@@ -25,20 +28,70 @@ class PostController extends Controller
     public function store(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'content' => 'required|string|max:500',
-            'image_url' => 'nullable|url|max:500',
+            'content' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
         ]);
+
+        // Custom validation to ensure at least one field is present
+        $validator->after(function ($validator) use ($request) {
+            if (empty($request->content) && !$request->hasFile('image')) {
+                $validator->errors()->add('content', 'Either content or image is required.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $post = $request->user()->posts()->create($request->all());
-    
+        $postData = ['user_id' => $request->user()->id];
+        
+        // Add content if provided
+        if ($request->has('content') && !empty($request->content)) {
+            $postData['content'] = $request->content;
+        }
+
+        // Handle image upload if present
+        if ($request->hasFile('image')) {
+            try {
+                $imageUrl = $this->uploadToCloudinary($request->file('image'));
+                $postData['image_url'] = $imageUrl;
+            } catch (Exception $e) {
+                return response()->json([
+                    'error' => 'Image upload failed',
+                    'message' => $e->getMessage()
+                ], 500);
+            }
+        }
+
+        $post = Post::create($postData);
+        
         $post->load('user:id,name,username,image_url');
         $post->loadCount(['likes', 'comments']);
 
         return response()->json($post, 201);
+    }
+
+    private function uploadToCloudinary($file)
+    {
+        $configuration = new Configuration();
+        $configuration->cloud->cloudName = config('cloudinary.cloud_name');
+        $configuration->cloud->apiKey = config('cloudinary.api_key');
+        $configuration->cloud->apiSecret = config('cloudinary.api_secret');
+        $configuration->url->secure = true;
+
+        $cloudinary = new Cloudinary($configuration);
+
+        $uploadResult = $cloudinary->uploadApi()->upload(
+            $file->getRealPath(),
+            [
+                'folder' => 'social_app',
+                'public_id' => 'img_' . time() . '_' . uniqid(),
+                'overwrite' => true,
+                'resource_type' => 'image'
+            ]
+        );
+
+        return $uploadResult['secure_url'];
     }
 
     public function show(Post $post)
@@ -61,15 +114,42 @@ class PostController extends Controller
         }
 
         $validator = Validator::make($request->all(), [
-            'content' => 'sometimes|string|max:500',
-            'image_url' => 'nullable|url|max:500',
+            'content' => 'nullable|string|max:500',
+            'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
         ]);
+
+        // Custom validation
+        $validator->after(function ($validator) use ($request) {
+            if (empty($request->content) && !$request->hasFile('image')) {
+                $validator->errors()->add('content', 'Either content or image is required.');
+            }
+        });
 
         if ($validator->fails()) {
             return response()->json(['errors' => $validator->errors()], 422);
         }
 
-        $post->update($request->all());
+        $updateData = [];
+        
+        // Update content if provided
+        if ($request->has('content')) {
+            $updateData['content'] = $request->content;
+        }
+
+        // Handle image upload if present
+        if ($request->hasFile('image')) {
+            try {
+                $imageUrl = $this->uploadToCloudinary($request->file('image'));
+                $updateData['image_url'] = $imageUrl;
+            } catch (Exception $e) {
+                return response()->json([
+                    'error' => 'Image upload failed',
+                    'message' => $e->getMessage()
+                ], 500);
+            }
+        }
+
+        $post->update($updateData);
         
         $post->load('user:id,name,username,image_url');
         $post->loadCount(['likes', 'comments']);
@@ -88,7 +168,6 @@ class PostController extends Controller
         return response()->json(['message' => 'Post deleted successfully']);
     }
 
-    // Additional method to get user's specific posts
     public function userPosts($userId)
     {
         $posts = Post::where('user_id', $userId)
