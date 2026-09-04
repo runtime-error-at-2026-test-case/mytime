@@ -4,6 +4,8 @@ import api from '../services/api';
 import CommentSection from './CommentSection';
 import UserLink from './UserLink';
 import ImageUpload from './ImageUpload';
+import { Heart, MessageCircle, Share2, Bookmark, MoreHorizontal, Send } from 'lucide-react';
+import { cn } from '../lib/utils';
 
 const Feed = () => {
   const [posts, setPosts] = useState([]);
@@ -13,6 +15,8 @@ const Feed = () => {
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [openCommentSections, setOpenCommentSections] = useState({});
+  const [likedPosts, setLikedPosts] = useState({});
+  const [savedPosts, setSavedPosts] = useState({});
 
   // Fetch posts from API
   const fetchPosts = async () => {
@@ -31,12 +35,10 @@ const Feed = () => {
     fetchPosts();
   }, []);
 
-  // Create a new post with image - SIMPLIFIED VERSION
+  // Create a new post with image
   const handleCreatePost = async (e) => {
     e.preventDefault();
-    console.log('🔄 Create post started');
 
-    // Validation
     if (!newPost.trim() && !selectedImage) {
       setError('Please write something or select an image');
       return;
@@ -48,20 +50,13 @@ const Feed = () => {
     try {
       const formData = new FormData();
       
-      // Add content if provided
       if (newPost.trim()) {
         formData.append('content', newPost.trim());
       }
       
-      // Add image if selected
       if (selectedImage) {
         formData.append('image', selectedImage);
       }
-
-      console.log('📤 Sending form data with:', {
-        hasContent: newPost.trim().length > 0,
-        hasImage: !!selectedImage
-      });
 
       const response = await api.post('/posts', formData, {
         headers: {
@@ -69,18 +64,14 @@ const Feed = () => {
         }
       });
 
-      console.log('✅ Post created successfully:', response.data);
-
-      // Add the new post to the beginning of the list
       setPosts([response.data, ...posts]);
       setNewPost('');
       setSelectedImage(null);
 
     } catch (error) {
-      console.error('❌ Error in create post:', error);
+      console.error('Error in create post:', error);
       
       if (error.response?.status === 422) {
-        // Handle validation errors
         const validationErrors = error.response.data.errors;
         let errorMessage = 'Validation failed: ';
         
@@ -103,17 +94,14 @@ const Feed = () => {
   };
 
   const handleImageSelect = (file) => {
-    console.log('🖼️ Image selected:', file.name, file.type, file.size);
     setSelectedImage(file);
     setError('');
   };
 
   const handleRemoveImage = () => {
-    console.log('🗑️ Image removed');
     setSelectedImage(null);
   };
 
-  // Toggle comment section for a post
   const toggleComments = (postId) => {
     setOpenCommentSections(prev => ({
       ...prev,
@@ -121,158 +109,207 @@ const Feed = () => {
     }));
   };
 
-  // Refresh posts after a new comment is added
   const handleCommentAdded = () => {
     fetchPosts();
   };
 
-  // Like a post
   const handleLikePost = async (postId) => {
     try {
       await api.post(`/posts/${postId}/like`);
+      setLikedPosts(prev => ({
+        ...prev,
+        [postId]: !prev[postId]
+      }));
       fetchPosts();
     } catch (error) {
       console.error('Error liking post:', error);
     }
   };
 
+  const handleSavePost = (postId) => {
+    setSavedPosts(prev => ({
+      ...prev,
+      [postId]: !prev[postId]
+    }));
+  };
+
   if (loading) {
     return (
-      <div className="container mx-auto p-4">
-        <div className="flex justify-center items-center h-64">
-          <div className="text-gray-600">Loading posts...</div>
-        </div>
+      <div className="flex justify-center items-center min-h-screen">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6 text-center">Your Feed</h1>
+    <div className="max-w-xl mx-auto py-6 px-4">
+      {/* Create Post Form */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 p-4">
+        <div className="flex items-center space-x-3 mb-4">
+          <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white font-semibold">
+            U
+          </div>
+          <textarea 
+            placeholder="What's on your mind?"
+            className="flex-1 p-3 bg-gray-50 rounded-lg resize-none focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+            rows="2"
+            value={newPost}
+            onChange={(e) => setNewPost(e.target.value)}
+            disabled={uploading}
+          />
+        </div>
+        
+        {selectedImage && (
+          <div className="mb-4 relative">
+            <img
+              src={URL.createObjectURL(selectedImage)}
+              alt="Preview"
+              className="w-full h-64 object-cover rounded-lg"
+            />
+            <button
+              onClick={handleRemoveImage}
+              className="absolute top-2 right-2 bg-black/50 text-white p-1 rounded-full hover:bg-black/70 transition-colors"
+            >
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+              </svg>
+            </button>
+          </div>
+        )}
+
+        <div className="flex items-center justify-between">
+          <ImageUpload
+            onImageSelect={handleImageSelect}
+            selectedImage={selectedImage}
+            onRemoveImage={handleRemoveImage}
+          />
+          
+          <button 
+            type="submit"
+            onClick={handleCreatePost}
+            className="bg-gradient-to-r from-purple-600 to-pink-500 text-white px-6 py-2 rounded-lg font-medium hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={(!newPost.trim() && !selectedImage) || uploading}
+          >
+            {uploading ? 'Posting...' : 'Post'}
+          </button>
+        </div>
+      </div>
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg mb-4">
           {error}
         </div>
       )}
 
-      <div className="max-w-2xl mx-auto">
-        {/* Create Post Form */}
-        <div className="bg-white p-6 rounded-lg shadow-md mb-6">
-          <h3 className="text-lg font-semibold mb-4">Create a new post</h3>
-          <form onSubmit={handleCreatePost}>
-            <textarea 
-              placeholder="What's on your mind?"
-              className="w-full p-3 border border-gray-300 rounded mb-3 resize-none"
-              rows="3"
-              value={newPost}
-              onChange={(e) => setNewPost(e.target.value)}
-              disabled={uploading}
-            />
-            
-            {/* Image Upload Component */}
-            <ImageUpload
-              onImageSelect={handleImageSelect}
-              selectedImage={selectedImage}
-              onRemoveImage={handleRemoveImage}
-            />
-
-            <div className="flex justify-between items-center mt-4">
-              <span className="text-sm text-gray-500">
-                {newPost.length}/500 characters
-              </span>
-              
-              <button 
-                type="submit"
-                className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors"
-                disabled={(!newPost.trim() && !selectedImage) || uploading}
-              >
-                {uploading ? (
-                  <span className="flex items-center">
-                    <svg className="animate-spin -ml-1 mr-2 h-4 w-4 text-white" fill="none" viewBox="0 0 24 24">
-                      <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
-                      <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
-                    </svg>
-                    Posting...
-                  </span>
-                ) : (
-                  'Post'
-                )}
+      {/* Posts List */}
+      {posts.length === 0 ? (
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+          <div className="text-gray-400 mb-4">
+            <svg className="w-16 h-16 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+          </div>
+          <p className="text-gray-600">No posts yet. Be the first to share something!</p>
+        </div>
+      ) : (
+        posts.map((post) => (
+          <div key={post.id} className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 overflow-hidden">
+            {/* Post Header */}
+            <div className="flex items-center justify-between p-4 border-b border-gray-100">
+              <div className="flex items-center space-x-3">
+                <UserLink user={post.user} />
+                <div>
+                  <p className="font-semibold text-gray-900">{post.user?.name || 'Unknown User'}</p>
+                  <p className="text-xs text-gray-500">
+                    {new Date(post.created_at).toLocaleDateString()} at {new Date(post.created_at).toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}
+                  </p>
+                </div>
+              </div>
+              <button className="text-gray-400 hover:text-gray-600 transition-colors">
+                <MoreHorizontal className="w-5 h-5" />
               </button>
             </div>
-          </form>
-        </div>
-
-        {/* Posts List */}
-        {posts.length === 0 ? (
-          <div className="bg-white p-6 rounded-lg shadow-md text-center">
-            <p className="text-gray-600">No posts yet. Be the first to share something!</p>
-          </div>
-        ) : (
-          posts.map((post) => (
-            <div key={post.id} className="bg-white p-6 rounded-lg shadow-md mb-4">
-              {/* Post Header */}
-              <div className="flex items-center mb-3">
-                <UserLink user={post.user} />
-                <p className="text-sm text-gray-500 ml-3">
-                  {new Date(post.created_at).toLocaleDateString()}
-                </p>
+            
+            {/* Post Image */}
+            {post.image_url && (
+              <div className="bg-gray-100">
+                <img
+                  src={post.image_url}
+                  alt="Post content"
+                  className="w-full h-auto max-h-[600px] object-cover"
+                  onError={(e) => {
+                    e.target.style.display = 'none';
+                  }}
+                />
               </div>
-              
-              {/* Post Content */}
-              {post.content && (
-                <p className="mb-4 text-gray-800">{post.content}</p>
-              )}
-              
-              {/* Post Image */}
-              {post.image_url && (
-                <div className="mb-4">
-                  <img
-                    src={post.image_url}
-                    alt="Post content"
-                    className="w-full h-auto rounded-lg max-h-96 object-contain border"
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                    }}
-                  />
+            )}
+            
+            {/* Post Content */}
+            {post.content && (
+              <div className="p-4">
+                <p className="text-gray-800 whitespace-pre-wrap">{post.content}</p>
+              </div>
+            )}
+            
+            {/* Post Actions */}
+            <div className="px-4 pb-2">
+              <div className="flex items-center justify-between py-3">
+                <div className="flex items-center space-x-4">
+                  <button 
+                    onClick={() => handleLikePost(post.id)}
+                    className={cn(
+                      "flex items-center space-x-1 transition-colors",
+                      likedPosts[post.id] ? "text-red-500" : "text-gray-600 hover:text-gray-900"
+                    )}
+                  >
+                    <Heart className={cn("w-6 h-6", likedPosts[post.id] && "fill-current")} />
+                    <span className="text-sm font-medium">{post.likes_count || 0}</span>
+                  </button>
+                  
+                  <button 
+                    onClick={() => toggleComments(post.id)}
+                    className="flex items-center space-x-1 text-gray-600 hover:text-gray-900 transition-colors"
+                  >
+                    <MessageCircle className="w-6 h-6" />
+                    <span className="text-sm font-medium">{post.comments_count || 0}</span>
+                  </button>
+                  
+                  <button className="flex items-center space-x-1 text-gray-600 hover:text-gray-900 transition-colors">
+                    <Send className="w-6 h-6" />
+                  </button>
                 </div>
-              )}
-              
-              {/* Post Engagement Stats */}
-              <div className="flex justify-between text-sm text-gray-500 mb-3 border-b pb-3">
-                <span>{post.likes_count || 0} likes</span>
-                <span>{post.comments_count || 0} comments</span>
+                
+                <button 
+                  onClick={() => handleSavePost(post.id)}
+                  className={cn(
+                    "transition-colors",
+                    savedPosts[post.id] ? "text-black" : "text-gray-600 hover:text-gray-900"
+                  )}
+                >
+                  <Bookmark className={cn("w-6 h-6", savedPosts[post.id] && "fill-current")} />
+                </button>
               </div>
               
-              {/* Post Action Buttons */}
-              <div className="flex space-x-4 text-gray-500 text-sm">
-                <button 
-                  onClick={() => handleLikePost(post.id)}
-                  className="hover:text-blue-600 flex-1 py-2 transition-colors"
-                >
-                  Like
-                </button>
-                <button 
-                  onClick={() => toggleComments(post.id)}
-                  className="hover:text-green-600 flex-1 py-2 transition-colors"
-                >
-                  Comment
-                </button>
-                <button className="hover:text-gray-700 flex-1 py-2 transition-colors">
-                  Share
-                </button>
-              </div>
-
-              {/* Comment Section */}
-              <CommentSection 
-                postId={post.id}
-                isOpen={openCommentSections[post.id] || false}
-                onCommentAdded={handleCommentAdded}
-              />
+              {/* Likes count */}
+              <p className="text-sm font-semibold text-gray-900 mb-2">
+                {post.likes_count || 0} likes
+              </p>
+              
+              {/* Timestamp */}
+              <p className="text-xs text-gray-400 uppercase">
+                {new Date(post.created_at).toLocaleDateString()}
+              </p>
             </div>
-          ))
-        )}
-      </div>
+
+            {/* Comment Section */}
+            <CommentSection 
+              postId={post.id}
+              isOpen={openCommentSections[post.id] || false}
+              onCommentAdded={handleCommentAdded}
+            />
+          </div>
+        ))
+      )}
     </div>
   );
 };
