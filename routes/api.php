@@ -16,10 +16,15 @@ Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 
 // User profile route (public - so anyone can view profiles)
-Route::get('/users/{username}/profile', function (Request $request, $username) {
-    $user = User::where('username', $username)
-                ->withCount(['followers', 'followings', 'posts'])
-                ->firstOrFail();
+Route::get('/users/{identifier}/profile', function (Request $request, $identifier) {
+    // Check if parameter is numeric (ID) or string (username)
+    if (is_numeric($identifier)) {
+        $user = User::findOrFail($identifier);
+    } else {
+        $user = User::where('username', $identifier)->firstOrFail();
+    }
+    
+    $user->loadCount(['followers', 'followings', 'posts']);
     
     // Check if current user follows this user (if authenticated)
     $isFollowing = false;
@@ -33,38 +38,7 @@ Route::get('/users/{username}/profile', function (Request $request, $username) {
     ]);
 });
 
-// Cloudinary Debug Routes (public)
-Route::get('/debug-cloudinary', function () {
-    try {
-        $config = [
-            'cloud_name' => config('cloudinary.cloud_name'),
-            'api_key' => config('cloudinary.api_key'), 
-            'api_secret' => config('cloudinary.api_secret'),
-            'url' => env('CLOUDINARY_URL'),
-            'cloudinary_config' => config('cloudinary')
-        ];
-        
-        return response()->json($config);
-    } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()], 500);
-    }
-});
 
-Route::get('/test-cloudinary-simple', function () {
-    try {
-        return response()->json([
-            'cloudinary_config' => config('cloudinary'),
-            'env_values' => [
-                'CLOUDINARY_CLOUD_NAME' => env('CLOUDINARY_CLOUD_NAME'),
-                'CLOUDINARY_API_KEY' => env('CLOUDINARY_API_KEY'),
-                'CLOUDINARY_API_SECRET' => env('CLOUDINARY_API_SECRET'),
-                'CLOUDINARY_URL' => env('CLOUDINARY_URL')
-            ]
-        ]);
-    } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()], 500);
-    }
-});
 
 // Protected Routes (Require Auth Token)
 Route::middleware('auth:sanctum')->group(function () {
@@ -74,6 +48,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/user', function (Request $request) {
         return $request->user();
     });
+
+    // Feed route - Instagram-like home feed
+    Route::get('/feed', [PostController::class, 'feed']);
 
     // Post Routes - UPDATED: Now handles image uploads directly
     Route::apiResource('/posts', PostController::class);
@@ -92,17 +69,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{user}/comments', [CommentController::class, 'userCommentsById']);
 
     // Follow Routes
-    Route::post('/users/{userIdentifier}/follow', [FollowController::class, 'toggleFollow']);
-    Route::get('/users/{userIdentifier}/followers', [FollowController::class, 'getFollowers']);
-    Route::get('/users/{userIdentifier}/followings', [FollowController::class, 'getFollowings']);
-    Route::get('/users/{userIdentifier}/follow-status', [FollowController::class, 'checkFollowStatus']);
+    Route::post('/users/{identifier}/follow', [FollowController::class, 'toggleFollow']);
+    Route::get('/users/{identifier}/followers', [FollowController::class, 'getFollowers']);
+    Route::get('/users/{identifier}/followings', [FollowController::class, 'getFollowings']);
+    Route::get('/users/{identifier}/follow-status', [FollowController::class, 'checkFollowStatus']);
 
     // Users discovery route
     Route::get('/users', [UserController::class, 'index']);
+    Route::get('/users/search', [UserController::class, 'search']);
     
     // Additional user routes
-    Route::get('/users/{user}', [UserController::class, 'show']);
-    Route::get('/users/{username}/posts', [UserController::class, 'userPosts']);
+    Route::get('/users/{identifier}', [UserController::class, 'show']);
+    Route::get('/users/{identifier}/posts', [UserController::class, 'userPosts']);
 
     // Image Upload Route - KEPT FOR BACKWARD COMPATIBILITY (optional)
     // You can keep this if other parts of your app still use separate image uploads

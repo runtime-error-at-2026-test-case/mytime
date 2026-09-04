@@ -106,11 +106,7 @@ class User extends Authenticatable
         })->where('id', '!=', $userId);
     }
 
-    // For route model binding using username
-    public function getRouteKeyName()
-    {
-        return 'username';
-    }
+
 
     // Feed posts from users you follow
     public function feedPosts()

@@ -11,56 +11,84 @@ class AuthController extends Controller
 {
     public function register(Request $request)
     {
-        $validatedData = $request->validate([
-            'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:users',
-            'email' => 'required|string|email|max:255|unique:users',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
+        try {
+            $validatedData = $request->validate([
+                'name' => 'required|string|max:255',
+                'username' => 'required|string|max:255|unique:users|regex:/^[a-zA-Z0-9_]+$/',
+                'email' => 'required|string|email|max:255|unique:users',
+                'password' => 'required|string|min:8|confirmed',
+                'bio' => 'nullable|string|max:500',
+                'image_url' => 'nullable|url|max:500',
+            ]);
 
-        $user = User::create([
-            'name' => $validatedData['name'],
-            'username' => $validatedData['username'],
-            'email' => $validatedData['email'],
-            'password' => Hash::make($validatedData['password']),
-            'bio' => $request->input('bio', null), // Added bio field
-            'image_url' => $request->input('image_url', null), // Added image_url field
-        ]);
+            $user = User::create([
+                'name' => $validatedData['name'],
+                'username' => $validatedData['username'],
+                'email' => $validatedData['email'],
+                'password' => Hash::make($validatedData['password']),
+                'bio' => $validatedData['bio'] ?? null,
+                'image_url' => $validatedData['image_url'] ?? null,
+            ]);
 
-        $token = $user->createToken('auth_token')->plainTextToken;
+            $token = $user->createToken('auth_token')->plainTextToken;
 
-        return response()->json([
-            'user' => $user,
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-        ], 201);
+            return response()->json([
+                'user' => $user,
+                'access_token' => $token,
+                'token_type' => 'Bearer',
+            ], 201);
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => 'Validation failed',
+                'messages' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Registration failed',
+                'message' => 'An error occurred during registration'
+            ], 500);
+        }
     }
 
     public function login(Request $request)
     {
-        $request->validate([
-            'login' => 'required|string',
-            'password' => 'required',
-        ]);
-
-        $user = User::where('email', $request->login)
-                    ->orWhere('username', $request->login)
-                    ->first();
-
-        if (! $user || ! Hash::check($request->password, $user->password)) {
-            throw ValidationException::withMessages([
-                'login' => ['The provided credentials are incorrect.'],
+        try {
+            $request->validate([
+                'login' => 'required|string',
+                'password' => 'required',
             ]);
+
+            $user = User::where('email', $request->login)
+                        ->orWhere('username', $request->login)
+                        ->first();
+
+            if (! $user || ! Hash::check($request->password, $user->password)) {
+                return response()->json([
+                    'error' => 'Authentication failed',
+                    'message' => 'The provided credentials are incorrect.'
+                ], 401);
+            }
+
+            $token = $user->createToken('auth_token')->plainTextToken;
+
+            return response()->json([
+                'user' => $user,
+                'access_token' => $token,
+                'token_type' => 'Bearer',
+            ]);
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => 'Validation failed',
+                'messages' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Login failed',
+                'message' => 'An error occurred during login'
+            ], 500);
         }
-
-        // REMOVED: $user->tokens()->delete(); // Allow multiple device login
-        $token = $user->createToken('auth_token')->plainTextToken;
-
-        return response()->json([
-            'user' => $user,
-            'access_token' => $token,
-            'token_type' => 'Bearer',
-        ]);
     }
 
     public function logout(Request $request)
@@ -71,20 +99,33 @@ class AuthController extends Controller
 
     public function updateProfile(Request $request)
     {
-        $user = $request->user();
+        try {
+            $user = $request->user();
 
-        $validatedData = $request->validate([
-            'name' => 'sometimes|string|max:255',
-            'username' => 'sometimes|string|max:255|unique:users,username,'.$user->id,
-            'bio' => 'nullable|string|max:500',
-            'image_url' => 'nullable|url|max:500', // Added validation
-        ]);
+            $validatedData = $request->validate([
+                'name' => 'sometimes|string|max:255',
+                'username' => 'sometimes|string|max:255|unique:users,username,'.$user->id.'|regex:/^[a-zA-Z0-9_]+$/',
+                'bio' => 'nullable|string|max:500',
+                'image_url' => 'nullable|url|max:500',
+            ]);
 
-        $user->update($validatedData);
+            $user->update($validatedData);
 
-        return response()->json([
-            'user' => $user->fresh(), // Get updated user data
-            'message' => 'Profile updated successfully!'
-        ]);
+            return response()->json([
+                'user' => $user->fresh(),
+                'message' => 'Profile updated successfully!'
+            ]);
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => 'Validation failed',
+                'messages' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Profile update failed',
+                'message' => 'An error occurred while updating profile'
+            ], 500);
+        }
     }
 }

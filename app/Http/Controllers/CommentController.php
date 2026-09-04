@@ -24,41 +24,56 @@ class CommentController extends Controller
     }
 
     public function store(Request $request, Post $post)
-{
-    // Simple validation first
-    $request->validate([
-        'content' => 'required|string|max:1000',
-    ]);
+    {
+        try {
+            $request->validate([
+                'content' => 'required|string|max:1000',
+                'parent_id' => 'nullable|exists:comments,id'
+            ]);
 
-    try {
-        $comment = Comment::create([
-            'content' => $request->content,
-            'user_id' => $request->user()->id,
-            'post_id' => $post->id,
-            'parent_id' => $request->parent_id // null if not provided
-        ]);
+            $comment = Comment::create([
+                'content' => $request->content,
+                'user_id' => $request->user()->id,
+                'post_id' => $post->id,
+                'parent_id' => $request->parent_id
+            ]);
 
-        // Load user data
-        $comment->load('user:id,name,username,image_url');
+            $comment->load('user:id,name,username,image_url');
 
-        return response()->json($comment, 201);
-        
-    } catch (\Exception $e) {
-        return response()->json([
-            'error' => 'Failed to create comment',
-            'message' => $e->getMessage()
-        ], 500);
+            return response()->json($comment, 201);
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => 'Validation failed',
+                'messages' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Failed to create comment',
+                'message' => 'An error occurred while creating the comment'
+            ], 500);
+        }
     }
-}
 
     public function destroy(Request $request, Comment $comment)
     {
-        if ($comment->user_id !== $request->user()->id) {
-            return response()->json(['message' => 'Unauthorized'], 403);
-        }
+        try {
+            if ($comment->user_id !== $request->user()->id) {
+                return response()->json([
+                    'error' => 'Unauthorized',
+                    'message' => 'You can only delete your own comments'
+                ], 403);
+            }
 
-        $comment->delete();
-        return response()->json(['message' => 'Comment deleted successfully']);
+            $comment->delete();
+            return response()->json(['message' => 'Comment deleted successfully']);
+            
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Comment deletion failed',
+                'message' => 'An error occurred while deleting the comment'
+            ], 500);
+        }
     }
 
     public function userComments(Request $request)

@@ -20,8 +20,53 @@ class UserController extends Controller
         return response()->json($users);
     }
 
-    public function show(User $user)
+    public function search(Request $request)
     {
+        try {
+            $request->validate([
+                'q' => 'required|string|min:2|max:100'
+            ]);
+
+            $query = $request->q;
+            
+            $users = User::where('id', '!=', $request->user()->id)
+                        ->where(function ($q) use ($query) {
+                            $q->where('name', 'like', "%{$query}%")
+                              ->orWhere('username', 'like', "%{$query}%")
+                              ->orWhere('bio', 'like', "%{$query}%");
+                        })
+                        ->select('id', 'name', 'username', 'image_url', 'bio')
+                        ->withCount(['followers', 'followings', 'posts'])
+                        ->get();
+
+            return response()->json([
+                'query' => $query,
+                'results' => $users,
+                'count' => $users->count()
+            ]);
+            
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            return response()->json([
+                'error' => 'Validation failed',
+                'messages' => $e->errors()
+            ], 422);
+        } catch (\Exception $e) {
+            return response()->json([
+                'error' => 'Search failed',
+                'message' => 'An error occurred during search'
+            ], 500);
+        }
+    }
+
+    public function show($identifier)
+    {
+        // Check if parameter is numeric (ID) or string (username)
+        if (is_numeric($identifier)) {
+            $user = User::findOrFail($identifier);
+        } else {
+            $user = User::where('username', $identifier)->firstOrFail();
+        }
+
         return response()->json([
             'user' => $user,
             'followers_count' => $user->followers()->count(),
@@ -30,11 +75,15 @@ class UserController extends Controller
         ]);
     }
 
-    public function userPosts($username)
+    public function userPosts($identifier)
     {
-        $user = User::where('username', $username)->firstOrFail();
+        // Check if parameter is numeric (ID) or string (username)
+        if (is_numeric($identifier)) {
+            $user = User::findOrFail($identifier);
+        } else {
+            $user = User::where('username', $identifier)->firstOrFail();
+        }
     
-        // FIXED: Changed from User::where to Post::where
         $posts = Post::where('user_id', $user->id)
                     ->with(['user:id,name,username,image_url'])
                     ->withCount(['likes', 'comments'])
