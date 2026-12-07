@@ -6,7 +6,8 @@ use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CommentController extends Controller
 {
@@ -28,6 +29,12 @@ class CommentController extends Controller
     // Simple validation first
     $request->validate([
         'content' => 'required|string|max:1000',
+        // A reply must point at an existing comment on the same post
+        'parent_id' => [
+            'nullable',
+            'integer',
+            Rule::exists('comments', 'id')->where('post_id', $post->id),
+        ],
     ]);
 
     try {
@@ -35,7 +42,7 @@ class CommentController extends Controller
             'content' => $request->content,
             'user_id' => $request->user()->id,
             'post_id' => $post->id,
-            'parent_id' => $request->parent_id // null if not provided
+            'parent_id' => $request->input('parent_id'),
         ]);
 
         // Load user data
@@ -44,9 +51,10 @@ class CommentController extends Controller
         return response()->json($comment, 201);
         
     } catch (\Exception $e) {
+        Log::error('Failed to create comment: ' . $e->getMessage());
         return response()->json([
             'error' => 'Failed to create comment',
-            'message' => $e->getMessage()
+            'message' => 'Failed to create comment. Please try again.'
         ], 500);
     }
 }

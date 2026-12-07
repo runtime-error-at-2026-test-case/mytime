@@ -6,6 +6,7 @@ use App\Models\Like;
 use App\Models\Post;
 use App\Models\Comment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class LikeController extends Controller
 {
@@ -15,10 +16,12 @@ class LikeController extends Controller
         $user = $request->user();
         
         // Check if already liked using polymorphic relationship
-        $existingLike = Like::where('user_id', $user->id)
-                          ->where('likeable_id', $post->id)
-                          ->where('likeable_type', Post::class)
-                          ->first();
+        $attributes = [
+            'user_id' => $user->id,
+            'likeable_id' => $post->id,
+            'likeable_type' => Post::class,
+        ];
+        $existingLike = Like::where($attributes)->first();
 
         if ($existingLike) {
             // Unlike
@@ -26,11 +29,8 @@ class LikeController extends Controller
             $liked = false;
         } else {
             // Like
-            Like::create([
-                'user_id' => $user->id,
-                'likeable_id' => $post->id,
-                'likeable_type' => Post::class
-            ]);
+            // createOrFirst survives a double-click racing on the unique index
+            Like::createOrFirst($attributes);
             $liked = true;
         }
 
@@ -45,9 +45,10 @@ class LikeController extends Controller
         ]);
         
     } catch (\Exception $e) {
+        Log::error('Failed to toggle like: ' . $e->getMessage());
         return response()->json([
             'error' => 'Failed to toggle like',
-            'message' => $e->getMessage()
+            'message' => 'Failed to toggle like. Please try again.'
         ], 500);
     }
 }
@@ -58,20 +59,19 @@ class LikeController extends Controller
         $user = $request->user();
         
         // Check if already liked using polymorphic relationship
-        $existingLike = Like::where('user_id', $user->id)
-                          ->where('likeable_id', $comment->id)
-                          ->where('likeable_type', Comment::class)
-                          ->first();
+        $attributes = [
+            'user_id' => $user->id,
+            'likeable_id' => $comment->id,
+            'likeable_type' => Comment::class,
+        ];
+        $existingLike = Like::where($attributes)->first();
 
         if ($existingLike) {
             $existingLike->delete();
             $liked = false;
         } else {
-            Like::create([
-                'user_id' => $user->id,
-                'likeable_id' => $comment->id,
-                'likeable_type' => Comment::class
-            ]);
+            // createOrFirst survives a double-click racing on the unique index
+            Like::createOrFirst($attributes);
             $liked = true;
         }
 
@@ -85,9 +85,10 @@ class LikeController extends Controller
         ]);
         
     } catch (\Exception $e) {
+        Log::error('Failed to toggle like: ' . $e->getMessage());
         return response()->json([
             'error' => 'Failed to toggle like',
-            'message' => $e->getMessage()
+            'message' => 'Failed to toggle like. Please try again.'
         ], 500);
     }
 }

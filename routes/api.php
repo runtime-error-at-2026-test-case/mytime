@@ -22,9 +22,12 @@ Route::get('/users/{username}/profile', function (Request $request, $username) {
                 ->firstOrFail();
     
     // Check if current user follows this user (if authenticated)
-    $isFollowing = false;
-    if ($request->user()) {
-        $isFollowing = $request->user()->isFollowing($user);
+    // This route is outside the auth:sanctum group, so resolve the token user explicitly
+    $viewer = $request->user('sanctum');
+    $isFollowing = $viewer ? $viewer->isFollowing($user) : false;
+
+    if ($viewer && $viewer->id === $user->id) {
+        $user->makeVisible('email');
     }
     
     return response()->json([
@@ -33,46 +36,13 @@ Route::get('/users/{username}/profile', function (Request $request, $username) {
     ]);
 });
 
-// Cloudinary Debug Routes (public)
-Route::get('/debug-cloudinary', function () {
-    try {
-        $config = [
-            'cloud_name' => config('cloudinary.cloud_name'),
-            'api_key' => config('cloudinary.api_key'), 
-            'api_secret' => config('cloudinary.api_secret'),
-            'url' => env('CLOUDINARY_URL'),
-            'cloudinary_config' => config('cloudinary')
-        ];
-        
-        return response()->json($config);
-    } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()], 500);
-    }
-});
-
-Route::get('/test-cloudinary-simple', function () {
-    try {
-        return response()->json([
-            'cloudinary_config' => config('cloudinary'),
-            'env_values' => [
-                'CLOUDINARY_CLOUD_NAME' => env('CLOUDINARY_CLOUD_NAME'),
-                'CLOUDINARY_API_KEY' => env('CLOUDINARY_API_KEY'),
-                'CLOUDINARY_API_SECRET' => env('CLOUDINARY_API_SECRET'),
-                'CLOUDINARY_URL' => env('CLOUDINARY_URL')
-            ]
-        ]);
-    } catch (\Exception $e) {
-        return response()->json(['error' => $e->getMessage()], 500);
-    }
-});
-
 // Protected Routes (Require Auth Token)
 Route::middleware('auth:sanctum')->group(function () {
     // Auth Routes
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/profile/update', [AuthController::class, 'updateProfile']);
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        return $request->user()->makeVisible('email');
     });
 
     // Post Routes - UPDATED: Now handles image uploads directly

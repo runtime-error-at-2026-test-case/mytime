@@ -20,6 +20,22 @@ class Comment extends Model
         'image_url'
     ];
 
+    protected static function booted(): void
+    {
+        // Replies are removed by the DB cascade, but their polymorphic likes are not.
+        static::deleting(function (Comment $comment) {
+            $ids = [$comment->id];
+            $frontier = [$comment->id];
+            while ($frontier) {
+                $frontier = Comment::whereIn('parent_id', $frontier)->pluck('id')->all();
+                $ids = array_merge($ids, $frontier);
+            }
+            Like::where('likeable_type', Comment::class)
+                ->whereIn('likeable_id', $ids)
+                ->delete();
+        });
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
@@ -58,18 +74,6 @@ class Comment extends Model
     public function hasReplies()
     {
         return $this->replies()->exists();
-    }
-
-    // Get like count
-    public function getLikesCountAttribute()
-    {
-        return $this->likes()->count();
-    }
-
-    // Get replies count
-    public function getRepliesCountAttribute()
-    {
-        return $this->replies()->count();
     }
 
     // Scope for top-level comments (no parent)

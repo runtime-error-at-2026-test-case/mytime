@@ -8,17 +8,17 @@ use Illuminate\Support\Facades\Validator;
 use Cloudinary\Cloudinary;
 use Cloudinary\Configuration\Configuration;
 use Exception;
+use Illuminate\Support\Facades\Log;
 
 class PostController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
-        $posts = Post::with([
-                'user:id,name,username,image_url',
-                'likes.user:id,name,username',
-                'comments.user:id,name,username'
-            ])
+        $userId = $request->user()->id;
+
+        $posts = Post::with('user:id,name,username,image_url')
             ->withCount(['likes', 'comments'])
+            ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $userId)])
             ->latest()
             ->paginate(15);
 
@@ -40,7 +40,10 @@ class PostController extends Controller
         });
 
         if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
         $postData = ['user_id' => $request->user()->id];
@@ -56,9 +59,10 @@ class PostController extends Controller
                 $imageUrl = $this->uploadToCloudinary($request->file('image'));
                 $postData['image_url'] = $imageUrl;
             } catch (Exception $e) {
+                Log::error('Cloudinary upload failed: ' . $e->getMessage());
                 return response()->json([
                     'error' => 'Image upload failed',
-                    'message' => $e->getMessage()
+                    'message' => 'Image upload failed. Please try again.'
                 ], 500);
             }
         }
@@ -118,15 +122,18 @@ class PostController extends Controller
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
         ]);
 
-        // Custom validation
-        $validator->after(function ($validator) use ($request) {
-            if (empty($request->content) && !$request->hasFile('image')) {
+        // Custom validation (the post's existing image also counts)
+        $validator->after(function ($validator) use ($request, $post) {
+            if (empty($request->content) && !$request->hasFile('image') && !$post->image_url) {
                 $validator->errors()->add('content', 'Either content or image is required.');
             }
         });
 
         if ($validator->fails()) {
-            return response()->json(['errors' => $validator->errors()], 422);
+            return response()->json([
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
         }
 
         $updateData = [];
@@ -142,9 +149,10 @@ class PostController extends Controller
                 $imageUrl = $this->uploadToCloudinary($request->file('image'));
                 $updateData['image_url'] = $imageUrl;
             } catch (Exception $e) {
+                Log::error('Cloudinary upload failed: ' . $e->getMessage());
                 return response()->json([
                     'error' => 'Image upload failed',
-                    'message' => $e->getMessage()
+                    'message' => 'Image upload failed. Please try again.'
                 ], 500);
             }
         }
@@ -168,14 +176,4 @@ class PostController extends Controller
         return response()->json(['message' => 'Post deleted successfully']);
     }
 
-    public function userPosts($userId)
-    {
-        $posts = Post::where('user_id', $userId)
-                    ->with(['user:id,name,username,image_url'])
-                    ->withCount(['likes', 'comments'])
-                    ->latest()
-                    ->get();
-
-        return response()->json($posts);
-    }
 }

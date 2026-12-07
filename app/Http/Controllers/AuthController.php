@@ -13,9 +13,11 @@ class AuthController extends Controller
     {
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => 'required|string|max:255|unique:users',
+            'username' => ['required', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', 'unique:users'],
             'email' => 'required|string|email|max:255|unique:users',
             'password' => 'required|string|min:8|confirmed',
+        ], [
+            'username.regex' => 'Username may only contain letters, numbers and underscores, and must include a letter.',
         ]);
 
         $user = User::create([
@@ -30,7 +32,7 @@ class AuthController extends Controller
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'user' => $user,
+            'user' => $user->makeVisible('email'),
             'access_token' => $token,
             'token_type' => 'Bearer',
         ], 201);
@@ -57,7 +59,7 @@ class AuthController extends Controller
         $token = $user->createToken('auth_token')->plainTextToken;
 
         return response()->json([
-            'user' => $user,
+            'user' => $user->makeVisible('email'),
             'access_token' => $token,
             'token_type' => 'Bearer',
         ]);
@@ -75,15 +77,18 @@ class AuthController extends Controller
 
         $validatedData = $request->validate([
             'name' => 'sometimes|string|max:255',
-            'username' => 'sometimes|string|max:255|unique:users,username,'.$user->id,
+            'username' => ['sometimes', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', 'unique:users,username,'.$user->id],
             'bio' => 'nullable|string|max:500',
             'image_url' => 'nullable|url|max:500', // Added validation
+
+        ], [
+            'username.regex' => 'Username may only contain letters, numbers and underscores, and must include a letter.',
         ]);
 
         $user->update($validatedData);
 
         return response()->json([
-            'user' => $user->fresh(), // Get updated user data
+            'user' => $user->fresh()->makeVisible('email'),
             'message' => 'Profile updated successfully!'
         ]);
     }
