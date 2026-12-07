@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../services/api';
 import FollowButton from './FollowButton';
 import UserLink from './UserLink';
@@ -69,7 +70,7 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
 
   if (!isOpen) return null;
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 bg-space-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="glass rounded-2xl w-full max-w-md max-h-96 overflow-hidden flex flex-col">
         {/* Header */}
@@ -127,7 +128,8 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 

@@ -32,7 +32,7 @@ const Navbar = () => {
             <>
               <NavLink to="/" end className={linkClass}>Feed</NavLink>
               <NavLink to="/users" className={linkClass}>Explore</NavLink>
-              <NavLink to="/profile" className={linkClass}>@{user.username}</NavLink>
+              <NavLink to="/profile" end className={linkClass}>@{user.username}</NavLink>
               <button
                 onClick={logout}
                 className="ml-2 px-3 py-1.5 rounded-full text-sm text-slate-400 border border-white/10 hover:text-rose-300 hover:border-rose-400/40 transition-colors"

@@ -1,5 +1,6 @@
 // components/EditPostModal.js
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import api from '../services/api';
 
 const EditPostModal = ({ post, isOpen, onClose, onUpdate }) => {
@@ -61,7 +62,8 @@ const EditPostModal = ({ post, isOpen, onClose, onUpdate }) => {
 
   if (!isOpen) return null;
 
-  return (
+  // Portal to <body>: blurred/transformed post cards would otherwise trap position:fixed
+  return createPortal(
     <div 
       className="fixed inset-0 bg-space-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
       onClick={onClose} // Close when clicking outside
@@ -108,7 +110,8 @@ const EditPostModal = ({ post, isOpen, onClose, onUpdate }) => {
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
 
