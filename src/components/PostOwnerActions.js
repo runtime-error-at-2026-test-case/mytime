@@ -30,17 +30,17 @@ const PostOwnerActions = ({ post, onUpdated, onDeleted }) => {
 
   return (
     <>
-      <div className="ml-auto flex items-center space-x-3 text-xs text-gray-500">
+      <div className="ml-auto flex items-center space-x-3 text-xs text-slate-400">
         <button
           onClick={() => setIsEditing(true)}
-          className="hover:text-blue-600 font-medium"
+          className="hover:text-nebula-300 font-medium"
           disabled={isDeleting}
         >
           Edit
         </button>
         <button
           onClick={handleDelete}
-          className="hover:text-red-600 font-medium disabled:opacity-50"
+          className="hover:text-rose-400 font-medium disabled:opacity-50"
           disabled={isDeleting}
         >
           {isDeleting ? 'Deleting...' : 'Delete'}

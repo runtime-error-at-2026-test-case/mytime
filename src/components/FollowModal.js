@@ -70,16 +70,16 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg w-full max-w-md max-h-96 overflow-hidden flex flex-col">
+    <div className="fixed inset-0 bg-space-950/80 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+      <div className="glass rounded-2xl w-full max-w-md max-h-96 overflow-hidden flex flex-col">
         {/* Header */}
-        <div className="flex justify-between items-center p-4 border-b">
+        <div className="flex justify-between items-center p-4 border-b border-white/10">
           <h3 className="text-lg font-semibold">
             {type === 'followers' ? 'Followers' : 'Following'}
           </h3>
           <button 
             onClick={handleClose}
-            className="text-gray-500 hover:text-gray-700 text-xl font-bold"
+            className="text-slate-400 hover:text-slate-100 text-xl font-bold"
             aria-label="Close modal"
           >
             ✕
@@ -90,21 +90,21 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
         <div className="flex-1 overflow-y-auto p-4">
           {loading ? (
             <div className="flex justify-center items-center h-32">
-              <div className="text-gray-600 animate-pulse">Loading {type}...</div>
+              <div className="text-slate-300 animate-pulse">Loading {type}...</div>
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center h-32 text-center">
-              <div className="text-red-600 font-medium mb-2">{error}</div>
+              <div className="text-rose-400 font-medium mb-2">{error}</div>
               <button
                 onClick={fetchUsers}
-                className="bg-blue-100 text-blue-700 px-3 py-1 rounded text-sm hover:bg-blue-200"
+                className="bg-nebula-500/20 text-nebula-200 px-3 py-1 rounded text-sm hover:bg-nebula-500/30"
               >
                 Try Again
               </button>
             </div>
           ) : users.length === 0 ? (
             <div className="flex justify-center items-center h-32">
-              <div className="text-gray-500 text-center">
+              <div className="text-slate-400 text-center">
                 {type === 'followers' 
                   ? 'No followers yet' 
                   : 'Not following anyone yet'}
@@ -113,7 +113,7 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
           ) : (
             <div className="space-y-3">
               {users.map(user => (
-                <div key={user.id} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-lg transition-colors">
+                <div key={user.id} className="flex items-center justify-between p-2 hover:bg-white/5 rounded-lg transition-colors">
                   <UserLink user={user} />
                   <FollowButton 
                     userId={user.id}

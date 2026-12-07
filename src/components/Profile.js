@@ -168,7 +168,7 @@ const Profile = () => {
     return (
       <div className="container mx-auto p-4">
         <div className="flex justify-center items-center h-64">
-          <div className="text-gray-600">Loading profile...</div>
+          <div className="text-slate-300">Locating this star...</div>
         </div>
       </div>
     );
@@ -178,7 +178,7 @@ const Profile = () => {
   if (error) {
     return (
       <div className="container mx-auto p-4">
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded">
           {error}
         </div>
       </div>
@@ -191,21 +191,26 @@ const Profile = () => {
       <div className="max-w-2xl mx-auto">
         
         {/* Profile Header Section */}
-        <div className="bg-white p-6 rounded-lg shadow-md mb-6">
-          <div className="flex items-center mb-4">
-            <div className="w-20 h-20 bg-gray-300 rounded-full mr-6 flex items-center justify-center">
+        <div className="glass rounded-2xl mb-6 overflow-hidden">
+          {/* Nebula banner */}
+          <div className="h-24 bg-gradient-to-r from-nebula-800 via-indigo-700 to-sky-700 relative">
+            <div className="absolute inset-0 banner-stars" aria-hidden="true" />
+          </div>
+          <div className="relative p-6 -mt-14">
+          <div className="flex items-start mb-4">
+            <div className="w-20 h-20 avatar-planet text-3xl mr-6 ring-4 ring-space-800 flex items-center justify-center">
               {profileUser?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
-            <div className="flex-1">
+            <div className="flex-1 pt-14">
               <div className="flex items-start justify-between">
                 <div>
                   <h1 className="text-2xl font-bold">{profileUser?.name}</h1>
-                  <p className="text-gray-600">@{profileUser?.username}</p>
+                  <p className="text-slate-300">@{profileUser?.username}</p>
                   {isOwnProfile && profileUser?.email && (
-                    <p className="text-gray-500 mt-2">{profileUser.email}</p>
+                    <p className="text-slate-400 mt-2">{profileUser.email}</p>
                   )}
                   {profileUser?.bio && (
-                    <p className="text-gray-700 mt-3">{profileUser.bio}</p>
+                    <p className="text-slate-200 mt-3">{profileUser.bio}</p>
                   )}
                 </div>
                 {/* Follow Button - Only visible on other users' profiles */}
@@ -223,31 +228,32 @@ const Profile = () => {
           {/* Profile Statistics */}
           <div className="flex space-x-6 text-center mt-4">
             <div>
-              <span className="block text-xl font-bold">{userPosts.length}</span>
-              <span className="text-gray-600">Posts</span>
+              <span className="block text-xl font-bold text-star-200">{userPosts.length}</span>
+              <span className="text-slate-300">Posts</span>
             </div>
             <div 
-              className="cursor-pointer hover:text-blue-600"
+              className="cursor-pointer hover:text-nebula-300"
               onClick={openFollowersModal}
             >
-              <span className="block text-xl font-bold">{followStats.followers_count}</span>
-              <span className="text-gray-600">Followers</span>
+              <span className="block text-xl font-bold text-star-200">{followStats.followers_count}</span>
+              <span className="text-slate-300">Followers</span>
             </div>
             <div 
-              className="cursor-pointer hover:text-blue-600"
+              className="cursor-pointer hover:text-nebula-300"
               onClick={openFollowingModal}
             >
-              <span className="block text-xl font-bold">{followStats.following_count}</span>
-              <span className="text-gray-600">Following</span>
+              <span className="block text-xl font-bold text-star-200">{followStats.following_count}</span>
+              <span className="text-slate-300">Following</span>
             </div>
           </div>
 
           {/* Edit Profile Button - Only visible on own profile */}
           {isOwnProfile && (
-            <button className="mt-4 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+            <button className="mt-4 btn-cosmic px-4 py-2 rounded-full">
               Edit Profile
             </button>
           )}
+          </div>
         </div>
 
         {/* User's Posts Section */}
@@ -257,19 +263,19 @@ const Profile = () => {
           </h2>
           
           {userPosts.length === 0 ? (
-            <div className="bg-white p-6 rounded-lg shadow-md text-center">
-              <p className="text-gray-600">
+            <div className="glass p-6 rounded-2xl text-center">
+              <p className="text-slate-300">
                 {isOwnProfile ? 'You haven\'t posted anything yet.' : 'No posts yet.'}
               </p>
             </div>
           ) : (
             userPosts.map((post) => (
-              <div key={post.id} className="bg-white p-6 rounded-lg shadow-md">
+              <div key={post.id} className="glass p-6 rounded-2xl">
                 
                 {/* Post Header with Clickable User Link */}
                 <div className="flex items-center mb-3">
                   <UserLink user={post.user} />
-                  <p className="text-sm text-gray-500 ml-3">
+                  <p className="text-sm text-slate-400 ml-3">
                     {new Date(post.created_at).toLocaleDateString()} at{' '}
                     {new Date(post.created_at).toLocaleTimeString()}
                   </p>
@@ -288,7 +294,7 @@ const Profile = () => {
                 
                 {/* Post Content */}
                 {post.content && (
-                  <p className="mb-4 text-gray-800">{post.content}</p>
+                  <p className="mb-4 text-slate-200">{post.content}</p>
                 )}
                 
                 {/* In Profile.js, add this to the post rendering section: */}
@@ -297,7 +303,7 @@ const Profile = () => {
                     <img
                       src={post.image_url}
                       alt="Post content"
-                      className="w-full h-auto rounded-lg max-h-96 object-contain border"
+                      className="w-full h-auto rounded-lg max-h-96 object-contain border border-white/10"
                       onError={(e) => {
                         e.target.style.display = 'none';
                       }}
@@ -306,17 +312,17 @@ const Profile = () => {
                 )}
                 
                 {/* Post Engagement Statistics */}
-                <div className="flex justify-between text-sm text-gray-500 mb-3 border-b pb-3">
+                <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">
                   <span>{post.likes_count || 0} likes</span>
                   <span>{post.comments_count || 0} comments</span>
                 </div>
                 
                 {/* Post Action Buttons */}
-                <div className="flex space-x-4 text-gray-500 text-sm">
+                <div className="flex space-x-4 text-slate-400 text-sm">
                   <button 
                     onClick={() => handleLikePost(post.id)}
                     disabled={likingPosts[post.id]}
-                    className={`hover:text-blue-600 flex-1 py-2 ${
+                    className={`hover:text-nebula-300 flex-1 py-2 ${
                       likingPosts[post.id] ? 'opacity-50' : ''
                     }`}
                   >
@@ -324,11 +330,11 @@ const Profile = () => {
                   </button>
                   <button 
                     onClick={() => toggleComments(post.id)}
-                    className="hover:text-green-600 flex-1 py-2"
+                    className="hover:text-sky-300 flex-1 py-2"
                   >
                     Comment
                   </button>
-                  <button className="hover:text-gray-700 flex-1 py-2">
+                  <button className="hover:text-slate-100 flex-1 py-2">
                     Share
                   </button>
                 </div>

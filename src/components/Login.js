@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 
 const Login = () => {
   const [formData, setFormData] = useState({
@@ -37,11 +37,15 @@ const Login = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-8 p-6 bg-white rounded-lg shadow-md">
-      <h2 className="text-2xl font-bold mb-6 text-center">Login</h2>
+    <div className="max-w-md mx-auto mt-16 p-8 glass rounded-3xl">
+      <div className="text-center mb-6">
+        <div className="mx-auto mb-4 w-14 h-14 rounded-full bg-gradient-to-br from-nebula-300 via-nebula-600 to-indigo-900 shadow-glow" aria-hidden="true" />
+        <h2 className="font-display text-2xl font-bold tracking-widest text-gradient">WELCOME BACK</h2>
+        <p className="text-slate-400 text-sm mt-1">Sign in to return to your orbit</p>
+      </div>
       
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded mb-4">
           {error}
         </div>
       )}
@@ -51,7 +55,7 @@ const Login = () => {
           <input
             type="text" // Changed from 'email' to 'text'
             placeholder="Email or Username"
-            className="w-full p-2 border border-gray-300 rounded"
+            className="w-full px-4 py-2.5 border border-white/15 rounded-xl"
             value={formData.login}
             onChange={(e) => setFormData({...formData, login: e.target.value})}
             required
@@ -61,7 +65,7 @@ const Login = () => {
           <input
             type="password"
             placeholder="Password"
-            className="w-full p-2 border border-gray-300 rounded"
+            className="w-full px-4 py-2.5 border border-white/15 rounded-xl"
             value={formData.password}
             onChange={(e) => setFormData({...formData, password: e.target.value})}
             required
@@ -69,11 +73,18 @@ const Login = () => {
         </div>
         <button 
           type="submit" 
-          className="w-full bg-blue-600 text-white p-2 rounded hover:bg-blue-700 disabled:bg-blue-400"
+          className="w-full btn-cosmic py-2.5 rounded-full"
           disabled={loading}
         >
-          {loading ? 'Logging in...' : 'Login'}
+          {loading ? 'Launching...' : 'Login'}
         </button>
+
+        <p className="mt-5 text-center text-sm text-slate-400">
+          New to the cosmos?{' '}
+          <Link to="/register" className="text-nebula-300 hover:text-nebula-200">
+            Create an account
+          </Link>
+        </p>
       </form>
     </div>
   );

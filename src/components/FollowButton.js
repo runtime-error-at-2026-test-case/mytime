@@ -53,13 +53,13 @@ const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small 
   const buttonClass = small 
     ? `px-3 py-1 rounded-full text-xs font-medium transition-colors ${
         following
-          ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-          : 'bg-blue-600 text-white hover:bg-blue-700'
+          ? 'bg-space-600 text-slate-200 hover:bg-space-500'
+          : 'btn-cosmic'
       } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`
     : `px-4 py-2 rounded-full text-sm font-medium transition-colors ${
         following
-          ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-          : 'bg-blue-600 text-white hover:bg-blue-700'
+          ? 'bg-space-600 text-slate-200 hover:bg-space-500'
+          : 'btn-cosmic'
       } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`;
 
   return (

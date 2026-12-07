@@ -15,7 +15,7 @@ const AnimatedPost = ({ children, delay = 0, postId }) => {
         y: -2,
         transition: { duration: 0.2 }
       }}
-      className="bg-white p-6 rounded-lg shadow-md mb-4 border border-gray-100 hover:shadow-lg transition-all duration-200"
+      className="glass p-6 rounded-2xl mb-4 border border-nebula-500/30 hover:shadow-lg transition-all duration-200"
       layout // Smooth layout animations if content changes
     >
       {children}

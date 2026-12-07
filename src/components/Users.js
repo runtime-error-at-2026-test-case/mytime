@@ -24,16 +24,24 @@ const Users = () => {
     }
   };
 
-  if (loading) return <div className="text-center p-8">Loading users...</div>;
-  if (error) return <div className="text-center p-8 text-red-600">{error}</div>;
+  if (loading) return <div className="text-center p-8">Scanning the sky...</div>;
+  if (error) return <div className="text-center p-8 text-rose-400">{error}</div>;
 
   return (
     <div className="container mx-auto p-4">
       <div className="max-w-2xl mx-auto">
-        <h1 className="text-2xl font-bold mb-6">Discover Users</h1>
+        <div className="text-center my-8">
+          <h1 className="font-display text-3xl font-extrabold tracking-[0.25em] text-gradient">STAR MAP</h1>
+          <p className="text-slate-400 text-sm mt-2">Discover other explorers and follow their orbits</p>
+        </div>
+        {users.length === 0 && (
+          <div className="glass rounded-2xl p-8 text-center text-slate-400">
+            No other explorers in this galaxy yet.
+          </div>
+        )}
         <div className="space-y-3">
           {users.map(user => (
-            <div key={user.id} className="flex items-center justify-between p-4 bg-white rounded-lg shadow">
+            <div key={user.id} className="flex items-center justify-between p-4 glass rounded-2xl hover:border-nebula-400/40 transition-colors">
               <UserLink user={user} />
               <FollowButton userId={user.id} initialFollowing={user.is_followed_by_auth} />
             </div>

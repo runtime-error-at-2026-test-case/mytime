@@ -17,38 +17,38 @@ const getErrorMessage = (error, fallback) => {
 // Skeleton Loader Component
 const PostSkeleton = () => {
   return (
-    <div className="bg-white p-6 rounded-lg shadow-md mb-4 animate-pulse">
+    <div className="glass p-6 rounded-2xl mb-4 animate-pulse">
       {/* User info skeleton */}
       <div className="flex items-center mb-3">
-        <div className="w-10 h-10 bg-gray-300 rounded-full"></div>
+        <div className="w-10 h-10 bg-space-600 rounded-full"></div>
         <div className="ml-3">
-          <div className="h-4 bg-gray-300 rounded w-24 mb-2"></div>
-          <div className="h-3 bg-gray-300 rounded w-16"></div>
+          <div className="h-4 bg-space-600 rounded w-24 mb-2"></div>
+          <div className="h-3 bg-space-600 rounded w-16"></div>
         </div>
       </div>
       
       {/* Content skeleton */}
       <div className="mb-4">
-        <div className="h-4 bg-gray-300 rounded w-full mb-2"></div>
-        <div className="h-4 bg-gray-300 rounded w-3/4"></div>
+        <div className="h-4 bg-space-600 rounded w-full mb-2"></div>
+        <div className="h-4 bg-space-600 rounded w-3/4"></div>
       </div>
       
       {/* Image skeleton (optional) */}
       <div className="mb-4">
-        <div className="w-full h-48 bg-gray-300 rounded-lg"></div>
+        <div className="w-full h-48 bg-space-600 rounded-lg"></div>
       </div>
       
       {/* Stats skeleton */}
-      <div className="flex justify-between text-sm text-gray-500 mb-3 border-b pb-3">
-        <div className="h-4 bg-gray-300 rounded w-16"></div>
-        <div className="h-4 bg-gray-300 rounded w-20"></div>
+      <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">
+        <div className="h-4 bg-space-600 rounded w-16"></div>
+        <div className="h-4 bg-space-600 rounded w-20"></div>
       </div>
       
       {/* Action buttons skeleton */}
-      <div className="flex space-x-4 text-gray-500 text-sm">
-        <div className="h-6 bg-gray-300 rounded flex-1"></div>
-        <div className="h-6 bg-gray-300 rounded flex-1"></div>
-        <div className="h-6 bg-gray-300 rounded flex-1"></div>
+      <div className="flex space-x-4 text-slate-400 text-sm">
+        <div className="h-6 bg-space-600 rounded flex-1"></div>
+        <div className="h-6 bg-space-600 rounded flex-1"></div>
+        <div className="h-6 bg-space-600 rounded flex-1"></div>
       </div>
     </div>
   );
@@ -60,7 +60,7 @@ const AnimatedPost = ({ children, postId }) => {
 
   return (
     <div
-      className={`bg-white p-6 rounded-lg shadow-md mb-4 transition-all duration-500 transform ${
+      className={`glass p-6 rounded-2xl mb-4 transition-all duration-500 transform ${
         isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
       }`}
       style={{ animationDelay: `${postId % 5 * 100}ms` }}
@@ -246,7 +246,7 @@ const Feed = () => {
   if (fetchError) {
     return (
       <div className="container mx-auto p-4">
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded">
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded">
           Failed to load posts: {fetchError.message}
         </div>
       </div>
@@ -255,22 +255,25 @@ const Feed = () => {
 
   return (
     <div className="container mx-auto p-4">
-      <h1 className="text-3xl font-bold mb-6 text-center">Your Feed</h1>
+      <div className="text-center my-8">
+        <h1 className="font-display text-3xl font-extrabold tracking-[0.25em] text-gradient">MISSION LOG</h1>
+        <p className="text-slate-400 text-sm mt-2">Transmissions from across your galaxy</p>
+      </div>
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded mb-4">
           {error}
         </div>
       )}
 
       <div className="max-w-2xl mx-auto">
         {/* Create Post Form */}
-        <div className="bg-white p-6 rounded-lg shadow-md mb-6">
-          <h3 className="text-lg font-semibold mb-4">Create a new post</h3>
+        <div className="glass p-6 rounded-2xl mb-6">
+          <h3 className="text-lg font-semibold mb-4">Send a transmission</h3>
           <form onSubmit={handleCreatePost}>
             <textarea 
-              placeholder="What's on your mind?"
-              className="w-full p-3 border border-gray-300 rounded mb-3 resize-none"
+              placeholder="What did you see in the sky tonight?"
+              className="w-full p-3 border border-white/15 rounded-xl mb-3 resize-none"
               rows="3"
               maxLength={500}
               value={newPost}
@@ -286,13 +289,13 @@ const Feed = () => {
             />
 
             <div className="flex justify-between items-center mt-4">
-              <span className="text-sm text-gray-500">
+              <span className="text-sm text-slate-400">
                 {newPost.length}/500 characters
               </span>
               
               <button 
                 type="submit"
-                className="bg-blue-600 text-white px-6 py-2 rounded hover:bg-blue-700 disabled:bg-blue-400 disabled:cursor-not-allowed transition-colors"
+                className="btn-cosmic px-6 py-2 rounded-full transition-colors"
                 disabled={(!newPost.trim() && !selectedImage) || uploading}
               >
                 {uploading ? (
@@ -319,8 +322,8 @@ const Feed = () => {
             <PostSkeleton />
           </>
         ) : posts.length === 0 ? (
-          <div className="bg-white p-6 rounded-lg shadow-md text-center">
-            <p className="text-gray-600">No posts yet. Be the first to share something!</p>
+          <div className="glass p-6 rounded-2xl text-center">
+            <p className="text-slate-300">The sky is quiet. Be the first to send a transmission!</p>
           </div>
         ) : (
           posts.map((post) => (
@@ -328,7 +331,7 @@ const Feed = () => {
               {/* Post Header */}
               <div className="flex items-center mb-3">
                 <UserLink user={post.user} />
-                <p className="text-sm text-gray-500 ml-3">
+                <p className="text-sm text-slate-400 ml-3">
                   {new Date(post.created_at).toLocaleDateString()}
                 </p>
                 <PostOwnerActions
@@ -340,7 +343,7 @@ const Feed = () => {
               
               {/* Post Content */}
               {post.content && (
-                <p className="mb-4 text-gray-800">{post.content}</p>
+                <p className="mb-4 text-slate-200">{post.content}</p>
               )}
               
               {/* Post Image */}
@@ -349,7 +352,7 @@ const Feed = () => {
                   <img
                     src={post.image_url}
                     alt="Post content"
-                    className="w-full h-auto rounded-lg max-h-96 object-contain border"
+                    className="w-full h-auto rounded-lg max-h-96 object-contain border border-white/10"
                     onError={(e) => {
                       e.target.style.display = 'none';
                     }}
@@ -358,29 +361,29 @@ const Feed = () => {
               )}
               
               {/* Post Engagement Stats */}
-              <div className="flex justify-between text-sm text-gray-500 mb-3 border-b pb-3">
+              <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">
                 <span>{post.likes_count || 0} likes</span>
                 <span>{post.comments_count || 0} comments</span>
               </div>
               
               {/* Post Action Buttons */}
-              <div className="flex space-x-4 text-gray-500 text-sm">
+              <div className="flex space-x-4 text-slate-400 text-sm">
                 <button 
                   onClick={() => handleLikePost(post.id)}
                   disabled={likePostMutation.isPending && likePostMutation.variables === post.id}
-                  className={`hover:text-blue-600 flex-1 py-2 transition-colors disabled:opacity-50 ${
-                    post.is_liked ? 'text-blue-600 font-semibold' : ''
+                  className={`hover:text-nebula-300 flex-1 py-2 transition-colors disabled:opacity-50 ${
+                    post.is_liked ? 'text-nebula-300 font-semibold' : ''
                   }`}
                 >
                   {post.is_liked ? 'Liked' : 'Like'}
                 </button>
                 <button 
                   onClick={() => toggleComments(post.id)}
-                  className="hover:text-green-600 flex-1 py-2 transition-colors"
+                  className="hover:text-sky-300 flex-1 py-2 transition-colors"
                 >
                   Comment
                 </button>
-                <button className="hover:text-gray-700 flex-1 py-2 transition-colors">
+                <button className="hover:text-slate-100 flex-1 py-2 transition-colors">
                   Share
                 </button>
               </div>
@@ -400,9 +403,9 @@ const Feed = () => {
             <button
               onClick={() => fetchNextPage()}
               disabled={isFetchingNextPage}
-              className="bg-white border border-gray-300 px-6 py-2 rounded hover:bg-gray-50 disabled:opacity-50"
+              className="glass px-6 py-2 rounded-full text-nebula-200 hover:bg-white/5 disabled:opacity-50"
             >
-              {isFetchingNextPage ? 'Loading...' : 'Load more posts'}
+              {isFetchingNextPage ? 'Loading...' : 'Explore further'}
             </button>
           </div>
         )}

@@ -1,3 +1,135 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* ---------- Astronomy theme ---------- */
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-space-950 text-slate-200 font-sans antialiased;
+    min-height: 100vh;
+    /* Nebula clouds drifting behind everything */
+    background-image:
+      radial-gradient(ellipse 60% 40% at 15% 10%, rgba(124, 58, 237, 0.22), transparent 70%),
+      radial-gradient(ellipse 50% 35% at 85% 30%, rgba(37, 99, 235, 0.16), transparent 70%),
+      radial-gradient(ellipse 70% 45% at 50% 100%, rgba(219, 39, 119, 0.12), transparent 70%);
+    background-attachment: fixed;
+  }
+
+  h1, h2, h3, h4 {
+    @apply text-slate-50 tracking-wide;
+  }
+
+  input,
+  textarea,
+  select {
+    @apply bg-space-900/70 text-slate-100 placeholder-slate-500 outline-none transition;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus {
+    @apply border-nebula-400 ring-2 ring-nebula-500/40;
+  }
+
+  ::selection {
+    @apply bg-nebula-500/40 text-white;
+  }
+
+  ::-webkit-scrollbar { width: 10px; }
+  ::-webkit-scrollbar-track { @apply bg-space-950; }
+  ::-webkit-scrollbar-thumb { @apply bg-space-600 rounded-full; }
+}
+
+@layer components {
+  /* Frosted "observatory glass" panel used for cards and modals */
+  .glass {
+    @apply bg-space-800/60 backdrop-blur-md border border-white/10 shadow-xl shadow-black/40;
+  }
+
+  .btn-cosmic {
+    @apply bg-gradient-to-r from-nebula-600 to-indigo-500 text-white font-medium
+           shadow-glow transition hover:brightness-110
+           disabled:from-space-600 disabled:to-space-600 disabled:shadow-none disabled:text-slate-400 disabled:cursor-not-allowed;
+  }
+
+  .avatar-planet {
+    @apply rounded-full flex items-center justify-center flex-shrink-0 font-semibold text-white
+           bg-gradient-to-br from-nebula-400 via-indigo-500 to-sky-500 ring-2 ring-white/10;
+    box-shadow: inset -6px -6px 12px rgba(0, 0, 0, 0.35), 0 0 12px -2px rgba(139, 92, 246, 0.6);
+  }
+
+  .text-gradient {
+    @apply bg-gradient-to-r from-star-200 via-nebula-300 to-sky-300 bg-clip-text text-transparent;
+  }
+}
+
+/* Starfield: two layers of tiny stars that twinkle out of phase */
+.starfield,
+.starfield::after {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.starfield {
+  background-image:
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent),
+    radial-gradient(1px 1px at 120px 80px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1.5px 1.5px at 200px 160px, #fff, transparent),
+    radial-gradient(1px 1px at 280px 40px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 330px 220px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 60px 250px, rgba(253, 230, 138, 0.9), transparent),
+    radial-gradient(1px 1px at 160px 300px, rgba(255, 255, 255, 0.6), transparent);
+  background-size: 360px 340px;
+  animation: twinkle 6s ease-in-out infinite;
+}
+
+.starfield::after {
+  content: '';
+  background-image:
+    radial-gradient(1px 1px at 50px 120px, #fff, transparent),
+    radial-gradient(2px 2px at 240px 60px, rgba(196, 181, 253, 0.9), transparent),
+    radial-gradient(1px 1px at 400px 200px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1px 1px at 120px 380px, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 460px 340px, rgba(186, 230, 253, 0.9), transparent);
+  background-size: 520px 460px;
+  animation: twinkle 9s ease-in-out infinite reverse;
+}
+
+/* Static star speckle for small banners */
+.banner-stars {
+  background-image:
+    radial-gradient(1px 1px at 10% 20%, #fff, transparent),
+    radial-gradient(1.5px 1.5px at 30% 70%, rgba(253, 230, 138, 0.9), transparent),
+    radial-gradient(1px 1px at 55% 35%, #fff, transparent),
+    radial-gradient(2px 2px at 75% 60%, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(1px 1px at 90% 25%, #fff, transparent),
+    radial-gradient(1px 1px at 65% 85%, rgba(196, 181, 253, 0.9), transparent);
+}
+
+@keyframes twinkle {
+  0%, 100% { opacity: 0.9; }
+  50% { opacity: 0.35; }
+}
+
+@keyframes orbit {
+  to { transform: rotate(360deg); }
+}
+
+.orbit-spin {
+  animation: orbit 12s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .starfield,
+  .starfield::after,
+  .orbit-spin {
+    animation: none;
+  }
+}

@@ -13,10 +13,10 @@ const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
   
   if (loading) {
-    return <div className="flex justify-center items-center h-screen">Loading...</div>;
+    return <div className="flex justify-center items-center h-[70vh] text-slate-400 animate-pulse">Aligning the telescope...</div>;
   }
   
-  return user ? children : <div className="flex justify-center items-center h-screen">Please log in to view this page.</div>;
+  return user ? children : <div className="flex justify-center items-center h-[70vh] text-slate-400">Please log in to view this page.</div>;
 };
 
 
@@ -25,8 +25,10 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-gray-100">
+        <div className="min-h-screen">
+          <div className="starfield" aria-hidden="true" />
           <Navbar />
+          <main className="relative z-10 pb-16">
           <Routes>
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
@@ -46,6 +48,7 @@ function App() {
               </ProtectedRoute>
             } />
           </Routes>
+          </main>
         </div>
       </Router>
     </AuthProvider>
