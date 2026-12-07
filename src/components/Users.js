@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import api from '../services/api';
 import UserLink from './UserLink';
 import FollowButton from './FollowButton';
 
@@ -14,7 +14,7 @@ const Users = () => {
 
   const fetchUsers = async () => {
     try {
-      const response = await axios.get('http://localhost:8000/api/users'); // You'll need to create this endpoint
+      const response = await api.get('/users');
       setUsers(response.data);
     } catch (error) {
       setError('Failed to load users');
@@ -35,7 +35,7 @@ const Users = () => {
           {users.map(user => (
             <div key={user.id} className="flex items-center justify-between p-4 bg-white rounded-lg shadow">
               <UserLink user={user} />
-              <FollowButton userId={user.id} />
+              <FollowButton userId={user.id} initialFollowing={user.is_followed_by_auth} />
             </div>
           ))}
         </div>

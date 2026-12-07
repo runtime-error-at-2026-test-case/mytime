@@ -1,8 +1,19 @@
 // components/ImageUpload.js
-import React, { useRef } from 'react'; // REMOVED: useState (not used)
+import React, { useRef, useMemo, useEffect } from 'react';
 
 const ImageUpload = ({ onImageSelect, selectedImage, onRemoveImage }) => {
   const fileInputRef = useRef(null);
+
+  const previewUrl = useMemo(
+    () => (selectedImage ? URL.createObjectURL(selectedImage) : null),
+    [selectedImage]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
 
   const handleImageChange = (e) => {
     const file = e.target.files[0];
@@ -21,6 +32,7 @@ const ImageUpload = ({ onImageSelect, selectedImage, onRemoveImage }) => {
       
       onImageSelect(file);
     }
+    e.target.value = '';
   };
 
   const handleClick = () => {
@@ -56,7 +68,7 @@ const ImageUpload = ({ onImageSelect, selectedImage, onRemoveImage }) => {
       ) : (
         <div className="relative">
           <img
-            src={URL.createObjectURL(selectedImage)}
+            src={previewUrl}
             alt="Preview"
             className="w-full h-48 object-cover rounded-lg border"
           />

@@ -6,6 +6,7 @@ import CommentSection from './CommentSection';
 import FollowButton from './FollowButton';
 import FollowModal from './FollowModal';
 import UserLink from './UserLink';
+import PostOwnerActions from './PostOwnerActions';
 
 const Profile = () => {
   // Authentication and routing hooks
@@ -14,6 +15,7 @@ const Profile = () => {
   
   // State management
   const [profileUser, setProfileUser] = useState(null);
+  const [isFollowing, setIsFollowing] = useState(false);
   const [userPosts, setUserPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -32,15 +34,14 @@ const Profile = () => {
   // Check if viewing own profile
   const isOwnProfile = !username || username === currentUser?.username;
 
-  // Fetch follow stats for any user - FIXED: Use username parameter
-  const fetchFollowStats = useCallback(async (username) => {
-    if (!username) return;
+  // Fetch follow stats by user ID (the follow endpoints treat numeric values as IDs)
+  const fetchFollowStats = useCallback(async (userId) => {
+    if (!userId) return;
     
     try {
-      console.log(`📊 Fetching follow stats for username: ${username}`);
       const [followersResponse, followingResponse] = await Promise.all([
-        api.get(`/users/${username}/followers`),
-        api.get(`/users/${username}/followings`)
+        api.get(`/users/${userId}/followers`),
+        api.get(`/users/${userId}/followings`)
       ]);
       
       setFollowStats({
@@ -68,7 +69,7 @@ const Profile = () => {
     
     try {
       await api.post(`/posts/${postId}/like`);
-      fetchProfileData(); // Refresh to update like counts
+      fetchProfileData({ silent: true }); // Refresh like counts without blanking the page
     } catch (error) {
       console.error('Error liking post:', error);
       alert('Failed to like post');
@@ -78,7 +79,8 @@ const Profile = () => {
   };
 
   // Update follow stats when follow status changes
-  const handleFollowChange = (isFollowing, newFollowerCount) => {
+  const handleFollowChange = (nowFollowing, newFollowerCount) => {
+    setIsFollowing(nowFollowing);
     setFollowStats(prev => ({
       ...prev,
       followers_count: newFollowerCount
@@ -107,6 +109,7 @@ const Profile = () => {
     try {
       const response = await api.get(`/users/${targetUsername}/profile`);
       setProfileUser(response.data.user);
+      setIsFollowing(Boolean(response.data.is_following));
       return response.data.user;
     } catch (error) {
       console.error('Error fetching user profile:', error);
@@ -126,12 +129,14 @@ const Profile = () => {
   }, []);
 
   // Fetch profile data including posts and follow statistics
-  const fetchProfileData = useCallback(async () => {
+  // silent: refresh data in place (after a like/comment) instead of showing the loading screen
+  const fetchProfileData = useCallback(async ({ silent = false } = {}) => {
+    const targetUsername = username || currentUser?.username;
+    if (!targetUsername) return;
+
     try {
-      setLoading(true);
-      const targetUsername = username || currentUser?.username;
-      
-      if (!targetUsername) return;
+      if (!silent) setLoading(true);
+      setError('');
       
       // Fetch user profile data
       const userData = await fetchUserProfile(targetUsername);
@@ -139,9 +144,8 @@ const Profile = () => {
       // Fetch user's posts using dedicated endpoint
       await fetchUserPosts(targetUsername);
       
-      // Fetch follow stats - FIXED: Pass username instead of ID
-      if (userData.username) {
-        await fetchFollowStats(userData.username);
+      if (userData?.id) {
+        await fetchFollowStats(userData.id);
       }
       
     } catch (error) {
@@ -150,7 +154,7 @@ const Profile = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentUser, username, fetchUserProfile, fetchUserPosts, fetchFollowStats]);
+  }, [currentUser?.username, username, fetchUserProfile, fetchUserPosts, fetchFollowStats]);
 
   // Fetch profile data on component mount or when dependencies change
   useEffect(() => {
@@ -197,7 +201,9 @@ const Profile = () => {
                 <div>
                   <h1 className="text-2xl font-bold">{profileUser?.name}</h1>
                   <p className="text-gray-600">@{profileUser?.username}</p>
-                  <p className="text-gray-500 mt-2">{profileUser?.email}</p>
+                  {isOwnProfile && profileUser?.email && (
+                    <p className="text-gray-500 mt-2">{profileUser.email}</p>
+                  )}
                   {profileUser?.bio && (
                     <p className="text-gray-700 mt-3">{profileUser.bio}</p>
                   )}
@@ -206,6 +212,7 @@ const Profile = () => {
                 {!isOwnProfile && profileUser?.id && (
                   <FollowButton 
                     userId={profileUser.id} 
+                    initialFollowing={isFollowing}
                     onFollowChange={handleFollowChange}
                   />
                 )}
@@ -266,10 +273,23 @@ const Profile = () => {
                     {new Date(post.created_at).toLocaleDateString()} at{' '}
                     {new Date(post.created_at).toLocaleTimeString()}
                   </p>
+                  <PostOwnerActions
+                    post={post}
+                    onUpdated={(updated) =>
+                      setUserPosts((prev) =>
+                        prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+                      )
+                    }
+                    onDeleted={(postId) =>
+                      setUserPosts((prev) => prev.filter((p) => p.id !== postId))
+                    }
+                  />
                 </div>
                 
                 {/* Post Content */}
-                <p className="mb-4 text-gray-800">{post.content}</p>
+                {post.content && (
+                  <p className="mb-4 text-gray-800">{post.content}</p>
+                )}
                 
                 {/* In Profile.js, add this to the post rendering section: */}
                 {post.image_url && (
@@ -317,7 +337,7 @@ const Profile = () => {
                 <CommentSection 
                   postId={post.id}
                   isOpen={openCommentSections[post.id] || false}
-                  onCommentAdded={fetchProfileData}
+                  onCommentAdded={() => fetchProfileData({ silent: true })}
                 />
               </div>
             ))

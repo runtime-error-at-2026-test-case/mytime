@@ -6,6 +6,7 @@ import Register from './components/Register';
 import Feed from './components/Feed';
 import Profile from './components/Profile';
 import Navbar from './components/Navbar';
+import Users from './components/Users';
 
 // A simple protected route component
 const ProtectedRoute = ({ children }) => {
@@ -32,6 +33,11 @@ function App() {
             <Route path="/" element={
               <ProtectedRoute>
                 <Feed />
+              </ProtectedRoute>
+            } />
+            <Route path="/users" element={
+              <ProtectedRoute>
+                <Users />
               </ProtectedRoute>
             } />
             <Route path="/profile/:username?" element={

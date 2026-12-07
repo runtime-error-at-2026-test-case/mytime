@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -6,6 +6,10 @@ const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small 
   const { user: currentUser } = useAuth();
   const [following, setFollowing] = useState(initialFollowing);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setFollowing(Boolean(initialFollowing));
+  }, [initialFollowing, userId]);
 
   // Don't show button for own profile or if not logged in
   if (!currentUser || currentUser.id === userId) {
