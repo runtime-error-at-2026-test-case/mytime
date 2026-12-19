@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Facades\DB;
 use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
@@ -48,16 +49,42 @@ class User extends Authenticatable
     }
 
     // Follow relationships - using 'follows' table
+    // Only accepted follows count as following; pending ones are requests.
     public function followings()
     {
         return $this->belongsToMany(User::class, 'follows', 'follower_id', 'following_id')
+                    ->wherePivot('status', 'accepted')
                     ->withTimestamps();
     }
 
     public function followers()
     {
         return $this->belongsToMany(User::class, 'follows', 'following_id', 'follower_id')
+                    ->wherePivot('status', 'accepted')
                     ->withTimestamps();
+    }
+
+    // People who asked to follow this user and are waiting for an answer
+    public function pendingFollowers()
+    {
+        return $this->belongsToMany(User::class, 'follows', 'following_id', 'follower_id')
+                    ->wherePivot('status', 'pending')
+                    ->withTimestamps();
+    }
+
+    // 'none', 'pending' or 'accepted': this user's follow towards $user
+    public function followStatusFor(User $user): string
+    {
+        return DB::table('follows')
+            ->where('follower_id', $this->id)
+            ->where('following_id', $user->id)
+            ->value('status') ?? 'none';
+    }
+
+    // Profiles are private: posts are visible to the owner and accepted followers
+    public function canViewPostsOf(User $owner): bool
+    {
+        return $this->id === $owner->id || $this->isFollowing($owner);
     }
 
     // Follow checks

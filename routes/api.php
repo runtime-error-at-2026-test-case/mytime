@@ -29,15 +29,18 @@ Route::get('/users/{identifier}/profile', function (Request $request, $identifie
     // Check if current user follows this user (if authenticated)
     // This route is outside the auth:sanctum group, so resolve the token user explicitly
     $viewer = $request->user('sanctum');
-    $isFollowing = $viewer ? $viewer->isFollowing($user) : false;
+    $followStatus = $viewer ? $viewer->followStatusFor($user) : 'none';
 
     if ($viewer && $viewer->id === $user->id) {
         $user->makeVisible('email');
     }
-    
+
     return response()->json([
         'user' => $user,
-        'is_following' => $isFollowing
+        'is_following' => $followStatus === 'accepted',
+        'follow_status' => $followStatus, // none | pending | accepted
+        // Profiles are private: posts only for the owner and accepted followers
+        'can_view_posts' => $viewer ? $viewer->canViewPostsOf($user) : false,
     ]);
 });
 
@@ -77,6 +80,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/users/{identifier}/followers', [FollowController::class, 'getFollowers']);
     Route::get('/users/{identifier}/followings', [FollowController::class, 'getFollowings']);
     Route::get('/users/{identifier}/follow-status', [FollowController::class, 'checkFollowStatus']);
+
+    // Follow requests (profiles are private, so follows must be accepted)
+    Route::get('/follow-requests', [FollowController::class, 'requests']);
+    Route::post('/follow-requests/{follower}/accept', [FollowController::class, 'acceptRequest'])->whereNumber('follower');
+    Route::post('/follow-requests/{follower}/decline', [FollowController::class, 'declineRequest'])->whereNumber('follower');
 
     // Users discovery route
     Route::get('/users', [UserController::class, 'index']);

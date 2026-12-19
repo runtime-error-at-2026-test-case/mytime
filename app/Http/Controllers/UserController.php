@@ -15,9 +15,10 @@ class UserController extends Controller
         $users = User::where('id', '!=', $currentUserId)
                     ->select('id', 'name', 'username', 'image_url', 'bio', 'created_at')
                     ->withCount(['followers', 'followings', 'posts'])
-                    ->withExists(['followers as is_followed_by_auth' => function ($query) use ($currentUserId) {
-                        $query->where('follower_id', $currentUserId);
-                    }])
+                    ->withExists([
+                    'followers as is_followed_by_auth' => fn ($query) => $query->where('follower_id', $currentUserId),
+                    'pendingFollowers as is_requested_by_auth' => fn ($query) => $query->where('follower_id', $currentUserId),
+                ])
                     ->latest()
                     ->get();
     
@@ -79,7 +80,7 @@ class UserController extends Controller
         ]);
     }
 
-    public function userPosts($identifier)
+    public function userPosts($identifier, Request $request)
     {
         // Check if parameter is numeric (ID) or string (username)
         if (is_numeric($identifier)) {
@@ -87,7 +88,15 @@ class UserController extends Controller
         } else {
             $user = User::where('username', $identifier)->firstOrFail();
         }
-    
+
+        // Profiles are private: only the owner and accepted followers see posts
+        if (!$request->user()->canViewPostsOf($user)) {
+            return response()->json([
+                'private' => true,
+                'message' => 'This profile is private.',
+            ], 403);
+        }
+
         $posts = Post::where('user_id', $user->id)
                     ->with(['user:id,name,username,image_url'])
                     ->withCount(['likes', 'comments'])

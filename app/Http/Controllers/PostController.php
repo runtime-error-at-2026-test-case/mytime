@@ -51,21 +51,21 @@ class PostController extends Controller
         $user = $request->user();
         $followerIds = $user->followers()->pluck('follower_id');
 
-        $base = fn () => Post::with('user:id,name,username,image_url')
-            ->withCount(['likes', 'comments'])
-            ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $user->id)]);
-
-        if ($followerIds->isNotEmpty()) {
-            $posts = $base()->whereIn('user_id', $followerIds)->latest()->limit(60)->get();
-
-            if ($posts->isNotEmpty()) {
-                return response()->json(['mode' => 'followers', 'data' => $posts]);
-            }
+        // Only posts from people who follow this user. A user's posts stay
+        // private on Explore until they follow someone (no random fallback).
+        if ($followerIds->isEmpty()) {
+            return response()->json(['data' => []]);
         }
 
-        $posts = $base()->where('user_id', '!=', $user->id)->inRandomOrder()->limit(30)->get();
+        $posts = Post::with('user:id,name,username,image_url')
+            ->withCount(['likes', 'comments'])
+            ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $user->id)])
+            ->whereIn('user_id', $followerIds)
+            ->latest()
+            ->limit(60)
+            ->get();
 
-        return response()->json(['mode' => 'random', 'data' => $posts]);
+        return response()->json(['data' => $posts]);
     }
 
     public function store(Request $request)
