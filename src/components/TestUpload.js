@@ -106,20 +106,20 @@ const TestUpload = () => {
   };
 
   return (
-    <div className="p-4 bg-yellow-100 border border-yellow-400 rounded-lg mb-6">
+    <div className="p-4 bg-star-300/10 border border-star-300/40 rounded-lg mb-6">
       <h3 className="text-lg font-bold mb-2">🛠️ Upload Test</h3>
-      <p className="text-sm text-yellow-700 mb-3">Use this to test image uploads</p>
+      <p className="text-sm text-star-200 mb-3">Use this to test image uploads</p>
       
       <div className="space-y-3">
         <button 
           onClick={testUpload}
           disabled={loading}
-          className="bg-blue-500 text-white px-4 py-2 rounded hover:bg-blue-600 disabled:bg-gray-400 w-full"
+          className="bg-nebula-500 text-white px-4 py-2 rounded hover:bg-nebula-500 disabled:bg-space-600 w-full"
         >
           {loading ? 'Testing...' : 'Test with Generated Image'}
         </button>
 
-        <label className="block bg-green-500 text-white px-4 py-2 rounded cursor-pointer text-center hover:bg-green-600">
+        <label className="block bg-nebula-500 text-white px-4 py-2 rounded cursor-pointer text-center hover:bg-nebula-500">
           📁 Test with Real Image
           <input
             type="file"
@@ -131,9 +131,9 @@ const TestUpload = () => {
       </div>
 
       {result && (
-        <div className="mt-4 p-3 bg-white rounded border">
+        <div className="mt-4 p-3 glass rounded border border-white/10">
           <h4 className="font-semibold">Result:</h4>
-          <pre className="text-xs overflow-auto mt-2 p-2 bg-gray-100 rounded whitespace-pre-wrap">
+          <pre className="text-xs overflow-auto mt-2 p-2 bg-space-900/60 rounded whitespace-pre-wrap">
             {result}
           </pre>
         </div>

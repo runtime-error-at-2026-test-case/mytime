@@ -7,32 +7,27 @@ import Feed from './components/Feed';
 import Profile from './components/Profile';
 import Explore from './components/Explore';
 import Navbar from './components/Navbar';
+import Users from './components/Users';
 
+const Loading = () => (
+  <div className="flex justify-center items-center h-[70vh] text-slate-400 animate-pulse">Aligning the telescope...</div>
+);
+
+// Logged-out visitors are sent to the login page
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-      </div>
-    );
-  }
-  
+
+  if (loading) return <Loading />;
+
   return user ? children : <Navigate to="/login" replace />;
 };
 
+// Logged-in users don't need the login/register pages
 const PublicRoute = ({ children }) => {
   const { user, loading } = useAuth();
-  
-  if (loading) {
-    return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
-      </div>
-    );
-  }
-  
+
+  if (loading) return <Loading />;
+
   return user ? <Navigate to="/" replace /> : children;
 };
 
@@ -40,8 +35,10 @@ function App() {
   return (
     <AuthProvider>
       <Router>
-        <div className="min-h-screen bg-gray-50">
+        <div className="min-h-screen">
+          <div className="starfield" aria-hidden="true" />
           <Navbar />
+          <main className="relative z-10 pb-16">
           <Routes>
             <Route path="/login" element={
               <PublicRoute>
@@ -63,6 +60,11 @@ function App() {
                 <Explore />
               </ProtectedRoute>
             } />
+            <Route path="/users" element={
+              <ProtectedRoute>
+                <Users />
+              </ProtectedRoute>
+            } />
             <Route path="/profile/:username?" element={
               <ProtectedRoute>
                 <Profile />
@@ -70,6 +72,7 @@ function App() {
             } />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          </main>
         </div>
       </Router>
     </AuthProvider>

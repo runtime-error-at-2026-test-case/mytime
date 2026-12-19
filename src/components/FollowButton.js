@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 
@@ -6,6 +6,10 @@ const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small 
   const { user: currentUser } = useAuth();
   const [following, setFollowing] = useState(initialFollowing);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setFollowing(Boolean(initialFollowing));
+  }, [initialFollowing, userId]);
 
   // Don't show button for own profile or if not logged in
   if (!currentUser || currentUser.id === userId) {
@@ -49,13 +53,13 @@ const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small 
   const buttonClass = small 
     ? `px-3 py-1 rounded-full text-xs font-medium transition-colors ${
         following
-          ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-          : 'bg-blue-600 text-white hover:bg-blue-700'
+          ? 'bg-space-600 text-slate-200 hover:bg-space-500'
+          : 'btn-cosmic'
       } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`
     : `px-4 py-2 rounded-full text-sm font-medium transition-colors ${
         following
-          ? 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-          : 'bg-blue-600 text-white hover:bg-blue-700'
+          ? 'bg-space-600 text-slate-200 hover:bg-space-500'
+          : 'btn-cosmic'
       } ${loading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`;
 
   return (

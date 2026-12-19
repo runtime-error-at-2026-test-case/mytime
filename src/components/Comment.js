@@ -62,10 +62,10 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
   };
 
   return (
-    <div className={`${depth > 0 ? 'ml-6 pl-4 border-l-2 border-gray-100' : ''} mb-3`}>
+    <div className={`${depth > 0 ? 'ml-6 pl-4 border-l-2 border-nebula-500/30' : ''} mb-3`}>
       {/* Comment Content */}
       <div className="flex items-start space-x-3">
-        <div className="w-8 h-8 bg-gray-300 rounded-full flex-shrink-0 flex items-center justify-center">
+        <div className="w-8 h-8 avatar-planet flex-shrink-0 flex items-center justify-center">
           {comment.user?.name?.charAt(0)?.toUpperCase() || 'U'}
         </div>
         <div className="flex-1 min-w-0">
@@ -76,20 +76,20 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
               showAvatar={false} 
               showUsername={false}
             />
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-slate-400">
               {new Date(comment.created_at).toLocaleDateString()}
             </span>
           </div>
           
           {/* Comment Text */}
-          <p className="text-gray-800 text-sm mb-2">{comment.content}</p>
+          <p className="text-slate-200 text-sm mb-2">{comment.content}</p>
           
           {/* Comment Actions */}
-          <div className="flex items-center space-x-4 text-xs text-gray-500">
+          <div className="flex items-center space-x-4 text-xs text-slate-400">
             {user && shouldNest && (
               <button
                 onClick={() => setShowReplyForm(!showReplyForm)}
-                className="hover:text-blue-600 font-medium"
+                className="hover:text-nebula-300 font-medium"
                 disabled={replying}
               >
                 Reply
@@ -99,7 +99,7 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
             {user && user.id === comment.user_id && (
               <button
                 onClick={handleDelete}
-                className="hover:text-red-600 font-medium"
+                className="hover:text-rose-400 font-medium"
                 disabled={isDeleting}
               >
                 {isDeleting ? 'Deleting...' : 'Delete'}
@@ -109,13 +109,13 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
 
           {/* Reply Form */}
           {showReplyForm && shouldNest && (
-            <div className="mt-3 p-3 bg-gray-50 rounded-lg">
+            <div className="mt-3 p-3 bg-space-900/60 rounded-lg">
               <form onSubmit={handleReply}>
                 <textarea
                   placeholder="Write a reply..."
                   value={replyContent}
                   onChange={(e) => setReplyContent(e.target.value)}
-                  className="w-full p-2 border border-gray-300 rounded text-sm resize-none"
+                  className="w-full p-2 border border-white/15 rounded text-sm resize-none"
                   rows="2"
                   disabled={replying}
                 />
@@ -123,14 +123,14 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
                   <button
                     type="submit"
                     disabled={!replyContent.trim() || replying}
-                    className="bg-blue-600 text-white px-3 py-1 rounded text-xs hover:bg-blue-700 disabled:bg-blue-400"
+                    className="btn-cosmic px-3 py-1 rounded-full text-xs"
                   >
                     {replying ? 'Posting...' : 'Post Reply'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setShowReplyForm(false)}
-                    className="bg-gray-500 text-white px-3 py-1 rounded text-xs hover:bg-gray-600"
+                    className="bg-space-600 text-white px-3 py-1 rounded text-xs hover:bg-space-500"
                   >
                     Cancel
                   </button>

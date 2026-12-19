@@ -23,41 +23,47 @@ const Explore = () => {
     fetchPosts();
   }, []);
 
-  const filteredPosts = posts.filter(post => 
-    post.content?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    post.user?.name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    post.user?.username?.toLowerCase().includes(searchQuery.toLowerCase())
+  const query = searchQuery.toLowerCase();
+  const filteredPosts = posts.filter(post =>
+    post.content?.toLowerCase().includes(query) ||
+    post.user?.name?.toLowerCase().includes(query) ||
+    post.user?.username?.toLowerCase().includes(query)
   );
 
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      <div className="flex justify-center items-center h-[70vh] text-slate-400 animate-pulse">
+        Scanning the sky...
       </div>
     );
   }
 
   return (
     <div className="max-w-4xl mx-auto py-6 px-4">
+      <div className="text-center my-8">
+        <h1 className="font-display text-3xl font-extrabold tracking-[0.25em] text-gradient">EXPLORE</h1>
+        <p className="text-slate-400 text-sm mt-2">Search transmissions from across the galaxy</p>
+      </div>
+
       {/* Search Bar */}
       <div className="mb-6">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 w-5 h-5" />
           <input
             type="text"
-            placeholder="Search"
+            placeholder="Search posts or explorers"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-gray-100 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+            className="w-full pl-10 pr-4 py-2 rounded-xl border border-white/10"
           />
         </div>
       </div>
 
       {/* Posts Grid */}
       {filteredPosts.length === 0 ? (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-          <Search className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-          <p className="text-gray-600">
+        <div className="glass rounded-2xl p-8 text-center">
+          <Search className="w-16 h-16 mx-auto text-slate-600 mb-4" />
+          <p className="text-slate-400">
             {searchQuery ? 'No posts found matching your search.' : 'No posts to explore yet.'}
           </p>
         </div>
@@ -67,7 +73,7 @@ const Explore = () => {
             <Link
               key={post.id}
               to={`/profile/${post.user?.username}`}
-              className="relative aspect-square bg-gray-100 group cursor-pointer overflow-hidden rounded-lg"
+              className="relative aspect-square glass group cursor-pointer overflow-hidden rounded-xl"
             >
               {post.image_url ? (
                 <img
@@ -76,11 +82,11 @@ const Explore = () => {
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-100 to-pink-100 p-4">
-                  <p className="text-gray-600 text-sm text-center line-clamp-4">{post.content}</p>
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-nebula-600/30 to-indigo-900/40 p-4">
+                  <p className="text-slate-200 text-sm text-center line-clamp-4">{post.content}</p>
                 </div>
               )}
-              <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-6 text-white">
+              <div className="absolute inset-0 bg-space-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-6 text-white">
                 <div className="flex items-center gap-2">
                   <Heart className="w-5 h-5" />
                   <span className="font-semibold">{post.likes_count || 0}</span>

@@ -6,21 +6,21 @@ import CommentSection from './CommentSection';
 import FollowButton from './FollowButton';
 import FollowModal from './FollowModal';
 import UserLink from './UserLink';
-import { Grid, Heart, MessageCircle, Bookmark, Settings, MapPin, Link as LinkIcon, Calendar } from 'lucide-react';
-import { cn } from '../lib/utils';
+import PostOwnerActions from './PostOwnerActions';
 
 const Profile = () => {
+  // Authentication and routing hooks
   const { user: currentUser } = useAuth();
   const { username } = useParams();
   
+  // State management
   const [profileUser, setProfileUser] = useState(null);
+  const [isFollowing, setIsFollowing] = useState(false);
   const [userPosts, setUserPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [openCommentSections, setOpenCommentSections] = useState({});
   const [likingPosts, setLikingPosts] = useState({});
-  const [likedPosts, setLikedPosts] = useState({});
-  const [savedPosts, setSavedPosts] = useState({});
   const [followStats, setFollowStats] = useState({
     followers_count: 0,
     following_count: 0
@@ -30,17 +30,18 @@ const Profile = () => {
     type: 'followers',
     userId: null
   });
-  const [activeTab, setActiveTab] = useState('posts');
 
+  // Check if viewing own profile
   const isOwnProfile = !username || username === currentUser?.username;
 
-  const fetchFollowStats = useCallback(async (username) => {
-    if (!username) return;
+  // Fetch follow stats by user ID (the follow endpoints treat numeric values as IDs)
+  const fetchFollowStats = useCallback(async (userId) => {
+    if (!userId) return;
     
     try {
       const [followersResponse, followingResponse] = await Promise.all([
-        api.get(`/users/${username}/followers`),
-        api.get(`/users/${username}/followings`)
+        api.get(`/users/${userId}/followers`),
+        api.get(`/users/${userId}/followings`)
       ]);
       
       setFollowStats({
@@ -48,10 +49,11 @@ const Profile = () => {
         following_count: followingResponse.data.count
       });
     } catch (error) {
-      console.error('Error fetching follow stats:', error);
+      console.error('❌ Error fetching follow stats:', error);
     }
   }, []);
 
+  // Toggle comment section visibility for a specific post
   const toggleComments = (postId) => {
     setOpenCommentSections(prev => ({
       ...prev,
@@ -59,6 +61,7 @@ const Profile = () => {
     }));
   };
 
+  // Handle post like functionality
   const handleLikePost = async (postId) => {
     if (!currentUser) return;
     
@@ -66,32 +69,25 @@ const Profile = () => {
     
     try {
       await api.post(`/posts/${postId}/like`);
-      setLikedPosts(prev => ({
-        ...prev,
-        [postId]: !prev[postId]
-      }));
-      fetchProfileData();
+      fetchProfileData({ silent: true }); // Refresh like counts without blanking the page
     } catch (error) {
       console.error('Error liking post:', error);
+      alert('Failed to like post');
     } finally {
       setLikingPosts(prev => ({ ...prev, [postId]: false }));
     }
   };
 
-  const handleSavePost = (postId) => {
-    setSavedPosts(prev => ({
-      ...prev,
-      [postId]: !prev[postId]
-    }));
-  };
-
-  const handleFollowChange = (isFollowing, newFollowerCount) => {
+  // Update follow stats when follow status changes
+  const handleFollowChange = (nowFollowing, newFollowerCount) => {
+    setIsFollowing(nowFollowing);
     setFollowStats(prev => ({
       ...prev,
       followers_count: newFollowerCount
     }));
   };
 
+  // Modal control functions
   const openFollowersModal = () => {
     if (profileUser?.id) {
       setFollowModal({ isOpen: true, type: 'followers', userId: profileUser.id });
@@ -108,10 +104,12 @@ const Profile = () => {
     setFollowModal({ isOpen: false, type: 'followers', userId: null });
   };
 
+  // Fetch user profile data
   const fetchUserProfile = useCallback(async (targetUsername) => {
     try {
       const response = await api.get(`/users/${targetUsername}/profile`);
       setProfileUser(response.data.user);
+      setIsFollowing(Boolean(response.data.is_following));
       return response.data.user;
     } catch (error) {
       console.error('Error fetching user profile:', error);
@@ -119,6 +117,7 @@ const Profile = () => {
     }
   }, []);
 
+  // Fetch user's posts using dedicated endpoint
   const fetchUserPosts = useCallback(async (targetUsername) => {
     try {
       const response = await api.get(`/users/${targetUsername}/posts`);
@@ -129,18 +128,24 @@ const Profile = () => {
     }
   }, []);
 
-  const fetchProfileData = useCallback(async () => {
+  // Fetch profile data including posts and follow statistics
+  // silent: refresh data in place (after a like/comment) instead of showing the loading screen
+  const fetchProfileData = useCallback(async ({ silent = false } = {}) => {
+    const targetUsername = username || currentUser?.username;
+    if (!targetUsername) return;
+
     try {
-      setLoading(true);
-      const targetUsername = username || currentUser?.username;
+      if (!silent) setLoading(true);
+      setError('');
       
-      if (!targetUsername) return;
-      
+      // Fetch user profile data
       const userData = await fetchUserProfile(targetUsername);
+      
+      // Fetch user's posts using dedicated endpoint
       await fetchUserPosts(targetUsername);
       
-      if (userData.username) {
-        await fetchFollowStats(userData.username);
+      if (userData?.id) {
+        await fetchFollowStats(userData.id);
       }
       
     } catch (error) {
@@ -149,208 +154,204 @@ const Profile = () => {
     } finally {
       setLoading(false);
     }
-  }, [currentUser, username, fetchUserProfile, fetchUserPosts, fetchFollowStats]);
+  }, [currentUser?.username, username, fetchUserProfile, fetchUserPosts, fetchFollowStats]);
 
+  // Fetch profile data on component mount or when dependencies change
   useEffect(() => {
     if (currentUser) {
       fetchProfileData();
     }
   }, [currentUser, fetchProfileData]);
 
+  // Loading state UI
   if (loading) {
     return (
-      <div className="flex justify-center items-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600"></div>
+      <div className="container mx-auto p-4">
+        <div className="flex justify-center items-center h-64">
+          <div className="text-slate-300">Locating this star...</div>
+        </div>
       </div>
     );
   }
 
+  // Error state UI
   if (error) {
     return (
-      <div className="max-w-4xl mx-auto p-4">
-        <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg">
+      <div className="container mx-auto p-4">
+        <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded">
           {error}
         </div>
       </div>
     );
   }
 
+  // Main profile UI
   return (
-    <div className="max-w-4xl mx-auto py-6 px-4">
-      {/* Profile Header */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 mb-6">
-        <div className="p-6">
-          <div className="flex flex-col md:flex-row items-center md:items-start gap-6">
-            {/* Profile Picture */}
-            <div className="relative">
-              <div className="w-32 h-32 md:w-40 md:h-40 bg-gradient-to-br from-purple-500 to-pink-500 rounded-full flex items-center justify-center text-white text-4xl md:text-5xl font-bold shadow-lg">
-                {profileUser?.name?.charAt(0)?.toUpperCase() || 'U'}
-              </div>
-              {isOwnProfile && (
-                <button className="absolute bottom-0 right-0 bg-blue-500 text-white p-2 rounded-full hover:bg-blue-600 transition-colors shadow-md">
-                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
-                  </svg>
-                </button>
-              )}
+    <div className="container mx-auto p-4">
+      <div className="max-w-2xl mx-auto">
+        
+        {/* Profile Header Section */}
+        <div className="glass rounded-2xl mb-6 overflow-hidden">
+          {/* Nebula banner */}
+          <div className="h-24 bg-gradient-to-r from-nebula-800 via-indigo-700 to-sky-700 relative">
+            <div className="absolute inset-0 banner-stars" aria-hidden="true" />
+          </div>
+          <div className="relative p-6 -mt-14">
+          <div className="flex items-start mb-4">
+            <div className="w-20 h-20 avatar-planet text-3xl mr-6 ring-4 ring-space-800 flex items-center justify-center">
+              {profileUser?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
-
-            {/* Profile Info */}
-            <div className="flex-1 text-center md:text-left">
-              <div className="flex flex-col md:flex-row items-center gap-4 mb-4">
-                <h1 className="text-2xl font-bold text-gray-900">{profileUser?.username}</h1>
-                {isOwnProfile ? (
-                  <button className="px-4 py-1.5 border border-gray-300 rounded-lg font-medium hover:bg-gray-50 transition-colors">
-                    Edit Profile
-                  </button>
-                ) : (
+            <div className="flex-1 pt-14">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h1 className="text-2xl font-bold">{profileUser?.name}</h1>
+                  <p className="text-slate-300">@{profileUser?.username}</p>
+                  {isOwnProfile && profileUser?.email && (
+                    <p className="text-slate-400 mt-2">{profileUser.email}</p>
+                  )}
+                  {profileUser?.bio && (
+                    <p className="text-slate-200 mt-3">{profileUser.bio}</p>
+                  )}
+                </div>
+                {/* Follow Button - Only visible on other users' profiles */}
+                {!isOwnProfile && profileUser?.id && (
                   <FollowButton 
-                    userId={profileUser?.id} 
+                    userId={profileUser.id} 
+                    initialFollowing={isFollowing}
                     onFollowChange={handleFollowChange}
                   />
                 )}
-                <button className="p-2 hover:bg-gray-100 rounded-full transition-colors">
-                  <Settings className="w-5 h-5 text-gray-600" />
-                </button>
-              </div>
-
-              {/* Stats */}
-              <div className="flex justify-center md:justify-start gap-8 mb-4">
-                <div className="text-center">
-                  <span className="block font-bold text-gray-900">{userPosts.length}</span>
-                  <span className="text-gray-600 text-sm">posts</span>
-                </div>
-                <div 
-                  className="text-center cursor-pointer hover:text-gray-600 transition-colors"
-                  onClick={openFollowersModal}
-                >
-                  <span className="block font-bold text-gray-900">{followStats.followers_count}</span>
-                  <span className="text-gray-600 text-sm">followers</span>
-                </div>
-                <div 
-                  className="text-center cursor-pointer hover:text-gray-600 transition-colors"
-                  onClick={openFollowingModal}
-                >
-                  <span className="block font-bold text-gray-900">{followStats.following_count}</span>
-                  <span className="text-gray-600 text-sm">following</span>
-                </div>
-              </div>
-
-              {/* Bio */}
-              <div className="text-left">
-                <h2 className="font-semibold text-gray-900">{profileUser?.name}</h2>
-                {profileUser?.bio && (
-                  <p className="text-gray-700 mt-1 whitespace-pre-wrap">{profileUser.bio}</p>
-                )}
-                <div className="flex flex-wrap gap-2 mt-2 text-gray-600 text-sm">
-                  {profileUser?.location && (
-                    <span className="flex items-center gap-1">
-                      <MapPin className="w-4 h-4" />
-                      {profileUser.location}
-                    </span>
-                  )}
-                  {profileUser?.website && (
-                    <a 
-                      href={profileUser.website} 
-                      target="_blank" 
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-1 text-blue-600 hover:underline"
-                    >
-                      <LinkIcon className="w-4 h-4" />
-                      {profileUser.website}
-                    </a>
-                  )}
-                  <span className="flex items-center gap-1">
-                    <Calendar className="w-4 h-4" />
-                    Joined {new Date(profileUser?.created_at || Date.now()).toLocaleDateString('en-US', { month: 'short', year: 'numeric' })}
-                  </span>
-                </div>
               </div>
             </div>
           </div>
-        </div>
+          
+          {/* Profile Statistics */}
+          <div className="flex space-x-6 text-center mt-4">
+            <div>
+              <span className="block text-xl font-bold text-star-200">{userPosts.length}</span>
+              <span className="text-slate-300">Posts</span>
+            </div>
+            <div 
+              className="cursor-pointer hover:text-nebula-300"
+              onClick={openFollowersModal}
+            >
+              <span className="block text-xl font-bold text-star-200">{followStats.followers_count}</span>
+              <span className="text-slate-300">Followers</span>
+            </div>
+            <div 
+              className="cursor-pointer hover:text-nebula-300"
+              onClick={openFollowingModal}
+            >
+              <span className="block text-xl font-bold text-star-200">{followStats.following_count}</span>
+              <span className="text-slate-300">Following</span>
+            </div>
+          </div>
 
-        {/* Tabs */}
-        <div className="border-t border-gray-200">
-          <div className="flex justify-center">
-            <button
-              onClick={() => setActiveTab('posts')}
-              className={cn(
-                "flex items-center gap-2 px-12 py-4 font-medium text-sm transition-colors border-t-2",
-                activeTab === 'posts' 
-                  ? "border-black text-black" 
-                  : "border-transparent text-gray-400 hover:text-gray-600"
-              )}
-            >
-              <Grid className="w-4 h-4" />
-              POSTS
+          {/* Edit Profile Button - Only visible on own profile */}
+          {isOwnProfile && (
+            <button className="mt-4 btn-cosmic px-4 py-2 rounded-full">
+              Edit Profile
             </button>
-            <button
-              onClick={() => setActiveTab('saved')}
-              className={cn(
-                "flex items-center gap-2 px-12 py-4 font-medium text-sm transition-colors border-t-2",
-                activeTab === 'saved' 
-                  ? "border-black text-black" 
-                  : "border-transparent text-gray-400 hover:text-gray-600"
-              )}
-            >
-              <Bookmark className="w-4 h-4" />
-              SAVED
-            </button>
+          )}
           </div>
         </div>
-      </div>
 
-      {/* Posts Grid */}
-      {activeTab === 'posts' && (
-        <div className="grid grid-cols-3 gap-1 md:gap-6">
+        {/* User's Posts Section */}
+        <div className="space-y-6">
+          <h2 className="text-2xl font-bold mb-4">
+            {isOwnProfile ? 'Your Posts' : 'Posts'}
+          </h2>
+          
           {userPosts.length === 0 ? (
-            <div className="col-span-3 bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-              <Grid className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-              <p className="text-gray-600">No posts yet</p>
+            <div className="glass p-6 rounded-2xl text-center">
+              <p className="text-slate-300">
+                {isOwnProfile ? 'You haven\'t posted anything yet.' : 'No posts yet.'}
+              </p>
             </div>
           ) : (
             userPosts.map((post) => (
-              <div key={post.id} className="relative aspect-square bg-gray-100 group cursor-pointer overflow-hidden rounded-lg">
-                {post.image_url ? (
-                  <img
-                    src={post.image_url}
-                    alt="Post"
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+              <div key={post.id} className="glass p-6 rounded-2xl">
+                
+                {/* Post Header with Clickable User Link */}
+                <div className="flex items-center mb-3">
+                  <UserLink user={post.user} />
+                  <p className="text-sm text-slate-400 ml-3">
+                    {new Date(post.created_at).toLocaleDateString()} at{' '}
+                    {new Date(post.created_at).toLocaleTimeString()}
+                  </p>
+                  <PostOwnerActions
+                    post={post}
+                    onUpdated={(updated) =>
+                      setUserPosts((prev) =>
+                        prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+                      )
+                    }
+                    onDeleted={(postId) =>
+                      setUserPosts((prev) => prev.filter((p) => p.id !== postId))
+                    }
                   />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-purple-100 to-pink-100">
-                    <p className="text-gray-600 text-sm p-4 text-center">{post.content?.substring(0, 100)}...</p>
+                </div>
+                
+                {/* Post Content */}
+                {post.content && (
+                  <p className="mb-4 text-slate-200">{post.content}</p>
+                )}
+                
+                {/* In Profile.js, add this to the post rendering section: */}
+                {post.image_url && (
+                  <div className="mb-4">
+                    <img
+                      src={post.image_url}
+                      alt="Post content"
+                      className="w-full h-auto rounded-lg max-h-96 object-contain border border-white/10"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                      }}
+                    />
                   </div>
                 )}
-                <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-6 text-white">
-                  <div className="flex items-center gap-2">
-                    <Heart className="w-5 h-5" />
-                    <span className="font-semibold">{post.likes_count || 0}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <MessageCircle className="w-5 h-5" />
-                    <span className="font-semibold">{post.comments_count || 0}</span>
-                  </div>
+                
+                {/* Post Engagement Statistics */}
+                <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">
+                  <span>{post.likes_count || 0} likes</span>
+                  <span>{post.comments_count || 0} comments</span>
                 </div>
+                
+                {/* Post Action Buttons */}
+                <div className="flex space-x-4 text-slate-400 text-sm">
+                  <button 
+                    onClick={() => handleLikePost(post.id)}
+                    disabled={likingPosts[post.id]}
+                    className={`hover:text-nebula-300 flex-1 py-2 ${
+                      likingPosts[post.id] ? 'opacity-50' : ''
+                    }`}
+                  >
+                    {likingPosts[post.id] ? 'Liking...' : 'Like'}
+                  </button>
+                  <button 
+                    onClick={() => toggleComments(post.id)}
+                    className="hover:text-sky-300 flex-1 py-2"
+                  >
+                    Comment
+                  </button>
+                  <button className="hover:text-slate-100 flex-1 py-2">
+                    Share
+                  </button>
+                </div>
+
+                {/* Comment Section (Conditionally Rendered) */}
+                <CommentSection 
+                  postId={post.id}
+                  isOpen={openCommentSections[post.id] || false}
+                  onCommentAdded={() => fetchProfileData({ silent: true })}
+                />
               </div>
             ))
           )}
         </div>
-      )}
+      </div>
 
-      {/* Saved Posts */}
-      {activeTab === 'saved' && (
-        <div className="grid grid-cols-3 gap-1 md:gap-6">
-          <div className="col-span-3 bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <Bookmark className="w-16 h-16 mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600">No saved posts yet</p>
-          </div>
-        </div>
-      )}
-
-      {/* Follow Modal */}
+      {/* Follow Modal Popup */}
       <FollowModal
         isOpen={followModal.isOpen}
         type={followModal.type}

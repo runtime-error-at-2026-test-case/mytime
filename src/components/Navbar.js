@@ -1,76 +1,53 @@
 import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { Home, Compass, Heart, PlusSquare, User, LogOut, LogIn } from 'lucide-react';
-import { cn } from '../lib/utils';
+
+// Planet with an orbiting moon, used as the brand mark
+const Logo = () => (
+  <span className="relative inline-flex w-9 h-9 items-center justify-center" aria-hidden="true">
+    <span className="absolute inset-0 rounded-full border border-nebula-300/40 orbit-spin">
+      <span className="absolute -top-1 left-1/2 -ml-1 w-2 h-2 rounded-full bg-star-300 shadow-glow-star" />
+    </span>
+    <span className="w-5 h-5 rounded-full bg-gradient-to-br from-nebula-300 via-nebula-600 to-indigo-900 shadow-glow" />
+  </span>
+);
+
+const linkClass = ({ isActive }) =>
+  `px-3 py-1.5 rounded-full text-sm transition-colors ${
+    isActive ? 'bg-white/10 text-white' : 'text-slate-300 hover:text-white hover:bg-white/5'
+  }`;
 
 const Navbar = () => {
   const { user, logout } = useAuth();
-  const location = useLocation();
-
-  const navItems = user ? [
-    { icon: Home, label: 'Home', path: '/' },
-    { icon: Compass, label: 'Explore', path: '/explore' },
-    { icon: Heart, label: 'Activity', path: '/activity' },
-    { icon: PlusSquare, label: 'Create', path: '/create' },
-    { icon: User, label: 'Profile', path: `/profile/${user.username}` },
-  ] : [];
 
   return (
-    <nav className="bg-white border-b border-gray-200 sticky top-0 z-50">
-      <div className="max-w-5xl mx-auto px-4">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo */}
-          <Link to="/" className="flex items-center space-x-2">
-            <div className="text-2xl font-bold bg-gradient-to-r from-purple-600 via-pink-500 to-orange-400 bg-clip-text text-transparent">
-              SocialApp
-            </div>
-          </Link>
-
-          {/* Navigation Icons - Desktop */}
+    <nav className="sticky top-0 z-40 bg-space-950/70 backdrop-blur-md border-b border-white/10">
+      <div className="container mx-auto px-4 h-16 flex justify-between items-center">
+        <Link to="/" className="flex items-center gap-2">
+          <Logo />
+          <span className="font-display text-xl font-extrabold tracking-[0.2em] text-gradient">COSMOS</span>
+        </Link>
+        <div className="flex items-center gap-1">
           {user ? (
-            <div className="flex items-center space-x-6">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                const isActive = location.pathname === item.path;
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    className={cn(
-                      "transition-colors duration-200",
-                      isActive ? "text-black" : "text-gray-400 hover:text-gray-600"
-                    )}
-                    title={item.label}
-                  >
-                    <Icon className="w-6 h-6" />
-                  </Link>
-                );
-              })}
+            <>
+              <NavLink to="/" end className={linkClass}>Feed</NavLink>
+              <NavLink to="/explore" className={linkClass}>Explore</NavLink>
+              <NavLink to="/users" className={linkClass}>People</NavLink>
+              <NavLink to="/profile" end className={linkClass}>@{user.username}</NavLink>
               <button
                 onClick={logout}
-                className="text-gray-400 hover:text-gray-600 transition-colors duration-200"
-                title="Logout"
+                className="ml-2 px-3 py-1.5 rounded-full text-sm text-slate-400 border border-white/10 hover:text-rose-300 hover:border-rose-400/40 transition-colors"
               >
-                <LogOut className="w-6 h-6" />
+                Logout
               </button>
-            </div>
+            </>
           ) : (
-            <div className="flex items-center space-x-4">
-              <Link
-                to="/login"
-                className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 transition-colors"
-              >
-                <LogIn className="w-5 h-5" />
-                <span className="font-medium">Login</span>
-              </Link>
-              <Link
-                to="/register"
-                className="bg-gradient-to-r from-purple-600 to-pink-500 text-white px-4 py-2 rounded-lg font-medium hover:opacity-90 transition-opacity"
-              >
-                Sign Up
-              </Link>
-            </div>
+            <>
+              <NavLink to="/login" className={linkClass}>Login</NavLink>
+              <NavLink to="/register" className={({ isActive }) => `btn-cosmic px-4 py-1.5 rounded-full text-sm ${isActive ? 'ring-2 ring-nebula-300/50' : ''}`}>
+                Join the crew
+              </NavLink>
+            </>
           )}
         </div>
       </div>
