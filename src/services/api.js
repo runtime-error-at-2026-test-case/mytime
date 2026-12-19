@@ -1,7 +1,10 @@
 import axios from 'axios';
 
+// Set REACT_APP_API_URL at build time for deployment (e.g. https://your-backend.onrender.com/api)
+export const API_URL = process.env.REACT_APP_API_URL || 'http://localhost:8000/api';
+
 const api = axios.create({
-  baseURL: 'http://localhost:8000/api',
+  baseURL: API_URL,
   withCredentials: true,
   timeout: 30000, // ✅ Increased from 10000 to 30000 (30 seconds)
 });
@@ -44,6 +47,11 @@ api.interceptors.response.use(
     return response;
   },
   (error) => {
+    // Requests cancelled on purpose (page changed or unmounted) aren't errors
+    if (axios.isCancel(error)) {
+      return Promise.reject(error);
+    }
+
     console.error('❌ API Response error:', {
       url: error.config?.url,
       status: error.response?.status,

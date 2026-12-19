@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { API_URL } from '../services/api';
 import { useNavigate, Link } from 'react-router-dom';
 
 const Register = () => {
@@ -31,7 +32,7 @@ const Register = () => {
 
     try {
       // Call your Laravel register endpoint
-      const response = await axios.post('http://localhost:8000/api/register', formData);
+      const response = await axios.post(`${API_URL}/register`, formData);
       
       // Auto-login after successful registration
       login(response.data.user, response.data.access_token);

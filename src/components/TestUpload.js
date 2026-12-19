@@ -1,5 +1,6 @@
 // components/TestUpload.js
 import React, { useState } from 'react';
+import { API_URL } from '../services/api';
 
 const TestUpload = () => {
   const [result, setResult] = useState('');
@@ -29,7 +30,7 @@ const TestUpload = () => {
 
       try {
         setResult('Uploading...');
-        const response = await fetch('http://localhost:8000/api/upload-image', {
+        const response = await fetch(`${API_URL}/upload-image`, {
           method: 'POST',
           body: formData,
           headers: {
@@ -80,7 +81,7 @@ const TestUpload = () => {
 
     const token = localStorage.getItem('auth_token') || localStorage.getItem('authToken');
 
-    fetch('http://localhost:8000/api/upload-image', {
+    fetch(`${API_URL}/upload-image`, {
       method: 'POST',
       body: formData,
       headers: {

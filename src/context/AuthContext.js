@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import axios from 'axios';
 import api from '../services/api';
 
 const AuthContext = createContext();
@@ -18,22 +19,28 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     // Check if we have a token on app start
-    if (token) {
-      // Verify token is still valid by calling a protected endpoint
-      api.get('/user')
-        .then(response => {
-          setUser(response.data);
-        })
-        .catch(error => {
-          console.error('Token validation failed', error);
-          logout();
-        })
-        .finally(() => {
-          setLoading(false);
-        });
-    } else {
+    if (!token) {
       setLoading(false);
+      return;
     }
+
+    // Cancelled on cleanup so a re-run (e.g. React StrictMode) doesn't send a duplicate request
+    const controller = new AbortController();
+
+    // Verify token is still valid by calling a protected endpoint
+    api.get('/user', { signal: controller.signal })
+      .then(response => {
+        setUser(response.data);
+        setLoading(false);
+      })
+      .catch(error => {
+        if (axios.isCancel(error)) return;
+        console.error('Token validation failed', error);
+        logout();
+        setLoading(false);
+      });
+
+    return () => controller.abort();
   }, [token]);
 
   const login = (userData, authToken) => {

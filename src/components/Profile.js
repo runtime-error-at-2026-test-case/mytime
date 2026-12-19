@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useParams } from 'react-router-dom';
+import axios from 'axios';
 import api from '../services/api';
 import CommentSection from './CommentSection';
 import FollowButton from './FollowButton';
@@ -35,20 +36,21 @@ const Profile = () => {
   const isOwnProfile = !username || username === currentUser?.username;
 
   // Fetch follow stats by user ID (the follow endpoints treat numeric values as IDs)
-  const fetchFollowStats = useCallback(async (userId) => {
+  const fetchFollowStats = useCallback(async (userId, signal) => {
     if (!userId) return;
-    
+
     try {
       const [followersResponse, followingResponse] = await Promise.all([
-        api.get(`/users/${userId}/followers`),
-        api.get(`/users/${userId}/followings`)
+        api.get(`/users/${userId}/followers`, { signal }),
+        api.get(`/users/${userId}/followings`, { signal })
       ]);
-      
+
       setFollowStats({
         followers_count: followersResponse.data.count,
         following_count: followingResponse.data.count
       });
     } catch (error) {
+      if (axios.isCancel(error)) return;
       console.error('❌ Error fetching follow stats:', error);
     }
   }, []);
@@ -105,24 +107,20 @@ const Profile = () => {
   };
 
   // Fetch user profile data
-  const fetchUserProfile = useCallback(async (targetUsername) => {
-    try {
-      const response = await api.get(`/users/${targetUsername}/profile`);
-      setProfileUser(response.data.user);
-      setIsFollowing(Boolean(response.data.is_following));
-      return response.data.user;
-    } catch (error) {
-      console.error('Error fetching user profile:', error);
-      throw error;
-    }
+  const fetchUserProfile = useCallback(async (targetUsername, signal) => {
+    const response = await api.get(`/users/${targetUsername}/profile`, { signal });
+    setProfileUser(response.data.user);
+    setIsFollowing(Boolean(response.data.is_following));
+    return response.data.user;
   }, []);
 
   // Fetch user's posts using dedicated endpoint
-  const fetchUserPosts = useCallback(async (targetUsername) => {
+  const fetchUserPosts = useCallback(async (targetUsername, signal) => {
     try {
-      const response = await api.get(`/users/${targetUsername}/posts`);
+      const response = await api.get(`/users/${targetUsername}/posts`, { signal });
       setUserPosts(response.data);
     } catch (error) {
+      if (axios.isCancel(error)) return;
       console.error('Error fetching user posts:', error);
       setUserPosts([]);
     }
@@ -130,38 +128,38 @@ const Profile = () => {
 
   // Fetch profile data including posts and follow statistics
   // silent: refresh data in place (after a like/comment) instead of showing the loading screen
-  const fetchProfileData = useCallback(async ({ silent = false } = {}) => {
+  // signal: lets the caller cancel the requests if the page changes or unmounts
+  const fetchProfileData = useCallback(async ({ silent = false, signal } = {}) => {
     const targetUsername = username || currentUser?.username;
     if (!targetUsername) return;
 
     try {
       if (!silent) setLoading(true);
       setError('');
-      
-      // Fetch user profile data
-      const userData = await fetchUserProfile(targetUsername);
-      
-      // Fetch user's posts using dedicated endpoint
-      await fetchUserPosts(targetUsername);
-      
-      if (userData?.id) {
-        await fetchFollowStats(userData.id);
-      }
-      
+
+      // Profile and posts don't depend on each other, so load them together;
+      // follow stats need the user's ID from the profile.
+      const loadProfileAndStats = fetchUserProfile(targetUsername, signal)
+        .then(userData => userData?.id && fetchFollowStats(userData.id, signal));
+
+      await Promise.all([loadProfileAndStats, fetchUserPosts(targetUsername, signal)]);
     } catch (error) {
+      if (axios.isCancel(error)) return;
       setError('Failed to load profile data');
       console.error('Error fetching profile:', error);
-    } finally {
-      setLoading(false);
     }
+    setLoading(false);
   }, [currentUser?.username, username, fetchUserProfile, fetchUserPosts, fetchFollowStats]);
 
-  // Fetch profile data on component mount or when dependencies change
+  // Load when the viewed profile or the logged-in user changes. Depending on the
+  // username (not the user object) avoids refetching when the same user is re-set.
   useEffect(() => {
-    if (currentUser) {
-      fetchProfileData();
-    }
-  }, [currentUser, fetchProfileData]);
+    if (!currentUser?.username) return;
+
+    const controller = new AbortController();
+    fetchProfileData({ signal: controller.signal });
+    return () => controller.abort();
+  }, [currentUser?.username, fetchProfileData]);
 
   // Loading state UI
   if (loading) {

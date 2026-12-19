@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
+import { API_URL } from '../services/api';
 import { useNavigate, Link } from 'react-router-dom';
 
 const Login = () => {
@@ -21,7 +22,7 @@ const Login = () => {
 
     try {
       // Call your Laravel login endpoint with 'login' field
-      const response = await axios.post('http://localhost:8000/api/login', {
+      const response = await axios.post(`${API_URL}/login`, {
         login: formData.login, // Send as 'login'
         password: formData.password
       });
