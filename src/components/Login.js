@@ -38,7 +38,7 @@ const Login = () => {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-16 p-8 glass rounded-3xl">
+    <div className="max-w-md mx-3 sm:mx-auto mt-8 sm:mt-16 p-6 sm:p-8 glass rounded-3xl">
       <div className="text-center mb-6">
         <div className="mx-auto mb-4 w-14 h-14 rounded-full bg-gradient-to-br from-nebula-300 via-nebula-600 to-indigo-900 shadow-glow" aria-hidden="true" />
         <h2 className="font-display text-2xl font-bold tracking-widest text-gradient">WELCOME BACK</h2>

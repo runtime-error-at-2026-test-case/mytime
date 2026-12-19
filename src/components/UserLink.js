@@ -7,7 +7,7 @@ const UserLink = ({ user, showAvatar = true, showUsername = true }) => {
   return (
     <Link 
       to={`/profile/${user.username}`}
-      className="flex items-center space-x-2 hover:text-nebula-300 transition-colors"
+      className="flex items-center space-x-2 min-w-0 hover:text-nebula-300 transition-colors"
       onClick={(e) => e.stopPropagation()} // Prevent event bubbling
     >
       {showAvatar && (

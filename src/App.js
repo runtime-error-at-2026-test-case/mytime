@@ -38,7 +38,7 @@ function App() {
         <div className="min-h-screen">
           <div className="starfield" aria-hidden="true" />
           <Navbar />
-          <main className="relative z-10 pb-16">
+          <main className="relative z-10 pb-24 md:pb-16">
           <Routes>
             <Route path="/login" element={
               <PublicRoute>

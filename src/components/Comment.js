@@ -62,7 +62,7 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
   };
 
   return (
-    <div className={`${depth > 0 ? 'ml-6 pl-4 border-l-2 border-nebula-500/30' : ''} mb-3`}>
+    <div className={`${depth > 0 ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-nebula-500/30' : ''} mb-3`}>
       {/* Comment Content */}
       <div className="flex items-start space-x-3">
         <div className="w-8 h-8 avatar-planet flex-shrink-0 flex items-center justify-center">
@@ -82,7 +82,7 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
           </div>
           
           {/* Comment Text */}
-          <p className="text-slate-200 text-sm mb-2">{comment.content}</p>
+          <p className="text-slate-200 text-sm mb-2 break-words">{comment.content}</p>
           
           {/* Comment Actions */}
           <div className="flex items-center space-x-4 text-xs text-slate-400">

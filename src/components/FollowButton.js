@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
+import { useQueryClient } from '@tanstack/react-query';
 
 const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small = false }) => {
   const { user: currentUser } = useAuth();
+  const queryClient = useQueryClient();
   const [following, setFollowing] = useState(initialFollowing);
   const [loading, setLoading] = useState(false);
 
@@ -27,6 +29,9 @@ const FollowButton = ({ userId, initialFollowing = false, onFollowChange, small 
       console.log('✅ Follow action successful:', response.data);
       
       setFollowing(response.data.following);
+
+      // Feed shows followed users' posts, so drop the cached feed
+      queryClient.invalidateQueries({ queryKey: ['posts'] });
       
       if (onFollowChange) {
         onFollowChange(response.data.following, response.data.follower_count);

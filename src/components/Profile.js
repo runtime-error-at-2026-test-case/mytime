@@ -185,7 +185,7 @@ const Profile = () => {
 
   // Main profile UI
   return (
-    <div className="container mx-auto p-4">
+    <div className="container mx-auto px-3 py-4 sm:p-4">
       <div className="max-w-2xl mx-auto">
         
         {/* Profile Header Section */}
@@ -194,21 +194,21 @@ const Profile = () => {
           <div className="h-24 bg-gradient-to-r from-nebula-800 via-indigo-700 to-sky-700 relative">
             <div className="absolute inset-0 banner-stars" aria-hidden="true" />
           </div>
-          <div className="relative p-6 -mt-14">
+          <div className="relative p-4 sm:p-6 -mt-12 sm:-mt-14">
           <div className="flex items-start mb-4">
-            <div className="w-20 h-20 avatar-planet text-3xl mr-6 ring-4 ring-space-800 flex items-center justify-center">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 avatar-planet text-2xl sm:text-3xl mr-4 sm:mr-6 ring-4 ring-space-800 flex items-center justify-center">
               {profileUser?.name?.charAt(0)?.toUpperCase() || 'U'}
             </div>
-            <div className="flex-1 pt-14">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h1 className="text-2xl font-bold">{profileUser?.name}</h1>
-                  <p className="text-slate-300">@{profileUser?.username}</p>
+            <div className="flex-1 min-w-0 pt-12 sm:pt-14">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <h1 className="text-xl sm:text-2xl font-bold break-words">{profileUser?.name}</h1>
+                  <p className="text-slate-300 break-all">@{profileUser?.username}</p>
                   {isOwnProfile && profileUser?.email && (
-                    <p className="text-slate-400 mt-2">{profileUser.email}</p>
+                    <p className="text-slate-400 mt-2 break-all text-sm">{profileUser.email}</p>
                   )}
                   {profileUser?.bio && (
-                    <p className="text-slate-200 mt-3">{profileUser.bio}</p>
+                    <p className="text-slate-200 mt-3 break-words">{profileUser.bio}</p>
                   )}
                 </div>
                 {/* Follow Button - Only visible on other users' profiles */}
@@ -224,7 +224,7 @@ const Profile = () => {
           </div>
           
           {/* Profile Statistics */}
-          <div className="flex space-x-6 text-center mt-4">
+          <div className="flex gap-6 sm:gap-8 text-center mt-4">
             <div>
               <span className="block text-xl font-bold text-star-200">{userPosts.length}</span>
               <span className="text-slate-300">Posts</span>
@@ -256,7 +256,7 @@ const Profile = () => {
 
         {/* User's Posts Section */}
         <div className="space-y-6">
-          <h2 className="text-2xl font-bold mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold mb-4">
             {isOwnProfile ? 'Your Posts' : 'Posts'}
           </h2>
           
@@ -268,12 +268,12 @@ const Profile = () => {
             </div>
           ) : (
             userPosts.map((post) => (
-              <div key={post.id} className="glass p-6 rounded-2xl">
+              <div key={post.id} className="glass p-4 sm:p-6 rounded-2xl">
                 
                 {/* Post Header with Clickable User Link */}
-                <div className="flex items-center mb-3">
+                <div className="flex items-center gap-2 mb-3 min-w-0">
                   <UserLink user={post.user} />
-                  <p className="text-sm text-slate-400 ml-3">
+                  <p className="text-xs sm:text-sm text-slate-400 ml-1 sm:ml-3 truncate">
                     {new Date(post.created_at).toLocaleDateString()} at{' '}
                     {new Date(post.created_at).toLocaleTimeString()}
                   </p>
@@ -292,7 +292,7 @@ const Profile = () => {
                 
                 {/* Post Content */}
                 {post.content && (
-                  <p className="mb-4 text-slate-200">{post.content}</p>
+                  <p className="mb-4 text-slate-200 break-words whitespace-pre-wrap">{post.content}</p>
                 )}
                 
                 {/* In Profile.js, add this to the post rendering section: */}

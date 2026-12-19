@@ -6,6 +6,7 @@ import CommentSection from './CommentSection';
 import UserLink from './UserLink';
 import ImageUpload from './ImageUpload';
 import PostOwnerActions from './PostOwnerActions';
+import { Link } from 'react-router-dom';
 
 // Laravel validation errors come back as { message, errors: { field: [msg] } }
 const getErrorMessage = (error, fallback) => {
@@ -17,7 +18,7 @@ const getErrorMessage = (error, fallback) => {
 // Skeleton Loader Component
 const PostSkeleton = () => {
   return (
-    <div className="glass p-6 rounded-2xl mb-4 animate-pulse">
+    <div className="glass p-4 sm:p-6 rounded-2xl mb-4 animate-pulse">
       {/* User info skeleton */}
       <div className="flex items-center mb-3">
         <div className="w-10 h-10 bg-space-600 rounded-full"></div>
@@ -60,7 +61,7 @@ const AnimatedPost = ({ children, postId }) => {
 
   return (
     <div
-      className={`glass p-6 rounded-2xl mb-4 transition-all duration-500 transform ${
+      className={`glass p-4 sm:p-6 rounded-2xl mb-4 transition-all duration-500 transform ${
         isVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
       }`}
       style={{ animationDelay: `${postId % 5 * 100}ms` }}
@@ -103,7 +104,8 @@ const Feed = () => {
   } = useInfiniteQuery({
     queryKey: ['posts'],
     queryFn: async ({ pageParam }) => {
-      const response = await api.get('/posts', { params: { page: pageParam } });
+      // Own posts plus posts from people the user follows
+      const response = await api.get('/feed', { params: { page: pageParam } });
       return response.data;
     },
     initialPageParam: 1,
@@ -245,7 +247,7 @@ const Feed = () => {
 
   if (fetchError) {
     return (
-      <div className="container mx-auto p-4">
+      <div className="container mx-auto px-3 py-4 sm:p-4">
         <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded">
           Failed to load posts: {fetchError.message}
         </div>
@@ -254,9 +256,9 @@ const Feed = () => {
   }
 
   return (
-    <div className="container mx-auto p-4">
-      <div className="text-center my-8">
-        <h1 className="font-display text-3xl font-extrabold tracking-[0.25em] text-gradient">MISSION LOG</h1>
+    <div className="container mx-auto px-3 py-4 sm:p-4">
+      <div className="text-center my-6 sm:my-8">
+        <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-[0.2em] sm:tracking-[0.25em] text-gradient">MISSION LOG</h1>
         <p className="text-slate-400 text-sm mt-2">Transmissions from across your galaxy</p>
       </div>
 
@@ -268,7 +270,7 @@ const Feed = () => {
 
       <div className="max-w-2xl mx-auto">
         {/* Create Post Form */}
-        <div className="glass p-6 rounded-2xl mb-6">
+        <div className="glass p-4 sm:p-6 rounded-2xl mb-6">
           <h3 className="text-lg font-semibold mb-4">Send a transmission</h3>
           <form onSubmit={handleCreatePost}>
             <textarea 
@@ -288,8 +290,8 @@ const Feed = () => {
               onRemoveImage={handleRemoveImage}
             />
 
-            <div className="flex justify-between items-center mt-4">
-              <span className="text-sm text-slate-400">
+            <div className="flex justify-between items-center gap-3 mt-4">
+              <span className="text-xs sm:text-sm text-slate-400">
                 {newPost.length}/500 characters
               </span>
               
@@ -323,15 +325,19 @@ const Feed = () => {
           </>
         ) : posts.length === 0 ? (
           <div className="glass p-6 rounded-2xl text-center">
-            <p className="text-slate-300">The sky is quiet. Be the first to send a transmission!</p>
+            <p className="text-slate-300">Your feed is quiet. Send your first transmission above.</p>
+            <p className="text-slate-400 text-sm mt-2">
+              Posts from people you follow show up here.{' '}
+              <Link to="/users" className="text-nebula-300 hover:underline">Find people to follow</Link>
+            </p>
           </div>
         ) : (
           posts.map((post) => (
             <AnimatedPost key={post.id} postId={post.id}>
               {/* Post Header */}
-              <div className="flex items-center mb-3">
+              <div className="flex items-center gap-2 mb-3 min-w-0">
                 <UserLink user={post.user} />
-                <p className="text-sm text-slate-400 ml-3">
+                <p className="text-xs sm:text-sm text-slate-400 ml-1 sm:ml-3 whitespace-nowrap">
                   {new Date(post.created_at).toLocaleDateString()}
                 </p>
                 <PostOwnerActions
@@ -343,7 +349,7 @@ const Feed = () => {
               
               {/* Post Content */}
               {post.content && (
-                <p className="mb-4 text-slate-200">{post.content}</p>
+                <p className="mb-4 text-slate-200 break-words whitespace-pre-wrap">{post.content}</p>
               )}
               
               {/* Post Image */}
