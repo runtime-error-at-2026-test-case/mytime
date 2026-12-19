@@ -119,6 +119,7 @@ const FollowModal = ({ userId, type, isOpen, onClose }) => {
                   <FollowButton 
                     userId={user.id}
                     initialFollowing={user.is_followed_by_auth}
+                    initialRequested={user.is_requested_by_auth}
                     onFollowChange={(isFollowing) => handleFollowChange(user.id, isFollowing)}
                     small={true}
                   />

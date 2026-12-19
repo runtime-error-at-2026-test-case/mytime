@@ -121,7 +121,11 @@ const Users = () => {
                     )}
                   </div>
                   <div className="flex-shrink-0">
-                    <FollowButton userId={user.id} initialFollowing={user.is_followed_by_auth} />
+                    <FollowButton
+                      userId={user.id}
+                      initialFollowing={user.is_followed_by_auth}
+                      initialRequested={user.is_requested_by_auth}
+                    />
                   </div>
                 </div>
               ))}

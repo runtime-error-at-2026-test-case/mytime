@@ -8,6 +8,7 @@ import Profile from './components/Profile';
 import Explore from './components/Explore';
 import Navbar from './components/Navbar';
 import Users from './components/Users';
+import Requests from './components/Requests';
 
 const Loading = () => (
   <div className="flex justify-center items-center h-[70vh] text-slate-400 animate-pulse">Aligning the telescope...</div>
@@ -63,6 +64,11 @@ function App() {
             <Route path="/users" element={
               <ProtectedRoute>
                 <Users />
+              </ProtectedRoute>
+            } />
+            <Route path="/requests" element={
+              <ProtectedRoute>
+                <Requests />
               </ProtectedRoute>
             } />
             <Route path="/profile/:username?" element={

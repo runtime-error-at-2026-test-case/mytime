@@ -3,12 +3,10 @@ import api from '../services/api';
 import { Compass, Search, Heart, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-// Thumbnail grid. The backend returns posts from the user's followers
-// (mode "followers" = posts from people who follow the user), or random posts
-// when nobody follows them yet (mode "random").
+// Thumbnail grid of posts from people who follow the user.
+// If A follows B, B sees A's posts here. Nobody else's posts appear.
 const Explore = () => {
   const [posts, setPosts] = useState([]);
-  const [mode, setMode] = useState('followers');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
@@ -19,7 +17,6 @@ const Explore = () => {
     api.get('/explore', { signal: controller.signal })
       .then((response) => {
         setPosts(response.data.data || []);
-        setMode(response.data.mode || 'followers');
         setLoading(false);
       })
       .catch((err) => {
@@ -52,9 +49,7 @@ const Explore = () => {
       <div className="text-center my-6 sm:my-8 px-2">
         <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-[0.2em] sm:tracking-[0.25em] text-gradient">EXPLORE</h1>
         <p className="text-slate-400 text-sm mt-2">
-          {mode === 'followers'
-            ? 'Latest transmissions from explorers who follow you'
-            : 'Random transmissions from across the galaxy. When people follow you, their posts show up here.'}
+          Latest transmissions from explorers who follow you
         </p>
       </div>
 
@@ -80,11 +75,17 @@ const Explore = () => {
         <div className="glass rounded-2xl p-8 text-center mx-2">
           <Compass className="w-16 h-16 mx-auto text-slate-600 mb-4" />
           <p className="text-slate-400">
-            {searchQuery ? 'No posts found matching your search.' : 'No posts to explore yet.'}
+            {searchQuery
+              ? 'No posts found matching your search.'
+              : posts.length === 0
+                ? 'Nothing here yet. When someone follows you, their posts show up here.'
+                : 'No posts found.'}
           </p>
-          <Link to="/users" className="inline-block mt-3 text-nebula-300 hover:underline text-sm">
-            Find people to follow
-          </Link>
+          {!searchQuery && (
+            <Link to="/users" className="inline-block mt-3 text-nebula-300 hover:underline text-sm">
+              Find people to follow
+            </Link>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-3 gap-1 sm:gap-3 md:gap-6">

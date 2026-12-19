@@ -8,6 +8,7 @@ import FollowButton from './FollowButton';
 import FollowModal from './FollowModal';
 import UserLink from './UserLink';
 import PostOwnerActions from './PostOwnerActions';
+import { Lock } from 'lucide-react';
 
 const Profile = () => {
   // Authentication and routing hooks
@@ -17,6 +18,9 @@ const Profile = () => {
   // State management
   const [profileUser, setProfileUser] = useState(null);
   const [isFollowing, setIsFollowing] = useState(false);
+  // Profiles are private: 'none' | 'pending' | 'accepted', and whether posts can be shown
+  const [followStatus, setFollowStatus] = useState('none');
+  const [canViewPosts, setCanViewPosts] = useState(true);
   const [userPosts, setUserPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -34,6 +38,7 @@ const Profile = () => {
 
   // Check if viewing own profile
   const isOwnProfile = !username || username === currentUser?.username;
+  const postsLocked = !isOwnProfile && !canViewPosts;
 
   // Fetch follow stats by user ID (the follow endpoints treat numeric values as IDs)
   const fetchFollowStats = useCallback(async (userId, signal) => {
@@ -81,8 +86,14 @@ const Profile = () => {
   };
 
   // Update follow stats when follow status changes
-  const handleFollowChange = (nowFollowing, newFollowerCount) => {
+  const handleFollowChange = (nowFollowing, newFollowerCount, newStatus) => {
     setIsFollowing(nowFollowing);
+    setFollowStatus(newStatus || (nowFollowing ? 'accepted' : 'none'));
+    // Unfollowing (or only requesting) a private profile hides its posts again
+    if (!nowFollowing && !isOwnProfile) {
+      setCanViewPosts(false);
+      setUserPosts([]);
+    }
     setFollowStats(prev => ({
       ...prev,
       followers_count: newFollowerCount
@@ -111,6 +122,8 @@ const Profile = () => {
     const response = await api.get(`/users/${targetUsername}/profile`, { signal });
     setProfileUser(response.data.user);
     setIsFollowing(Boolean(response.data.is_following));
+    setFollowStatus(response.data.follow_status || (response.data.is_following ? 'accepted' : 'none'));
+    setCanViewPosts(response.data.can_view_posts !== false);
     return response.data.user;
   }, []);
 
@@ -121,8 +134,13 @@ const Profile = () => {
       setUserPosts(response.data);
     } catch (error) {
       if (axios.isCancel(error)) return;
-      console.error('Error fetching user posts:', error);
       setUserPosts([]);
+      // 403 = private profile the viewer isn't an accepted follower of
+      if (error.response?.status === 403) {
+        setCanViewPosts(false);
+        return;
+      }
+      console.error('Error fetching user posts:', error);
     }
   }, []);
 
@@ -216,6 +234,7 @@ const Profile = () => {
                   <FollowButton 
                     userId={profileUser.id} 
                     initialFollowing={isFollowing}
+                    initialRequested={followStatus === 'pending'}
                     onFollowChange={handleFollowChange}
                   />
                 )}
@@ -226,7 +245,9 @@ const Profile = () => {
           {/* Profile Statistics */}
           <div className="flex gap-6 sm:gap-8 text-center mt-4">
             <div>
-              <span className="block text-xl font-bold text-star-200">{userPosts.length}</span>
+              <span className="block text-xl font-bold text-star-200">
+                {postsLocked ? (profileUser?.posts_count ?? 0) : userPosts.length}
+              </span>
               <span className="text-slate-300">Posts</span>
             </div>
             <div 
@@ -260,7 +281,17 @@ const Profile = () => {
             {isOwnProfile ? 'Your Posts' : 'Posts'}
           </h2>
           
-          {userPosts.length === 0 ? (
+          {postsLocked ? (
+            <div className="glass p-6 sm:p-8 rounded-2xl text-center">
+              <Lock className="w-10 h-10 mx-auto text-slate-500 mb-3" aria-hidden="true" />
+              <p className="text-slate-200 font-semibold">This profile is private</p>
+              <p className="text-slate-400 text-sm mt-1 break-words">
+                {followStatus === 'pending'
+                  ? `Your follow request is waiting for @${profileUser?.username} to accept it.`
+                  : `Follow @${profileUser?.username} and wait for them to accept to see their posts.`}
+              </p>
+            </div>
+          ) : userPosts.length === 0 ? (
             <div className="glass p-6 rounded-2xl text-center">
               <p className="text-slate-300">
                 {isOwnProfile ? 'You haven\'t posted anything yet.' : 'No posts yet.'}

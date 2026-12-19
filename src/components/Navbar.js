@@ -1,7 +1,20 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
-import { Home, Compass, Users, User, LogOut } from 'lucide-react';
+import { Home, Compass, Users, User, UserPlus, LogOut } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../context/AuthContext';
+import { followRequestsQuery } from './Requests';
+
+// Red count of follow requests waiting for an answer
+const Badge = ({ count, className = '' }) =>
+  count > 0 ? (
+    <span
+      className={`min-w-[1.1rem] h-[1.1rem] px-1 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-[1.1rem] text-center ${className}`}
+      aria-label={`${count} follow request${count === 1 ? '' : 's'}`}
+    >
+      {count > 99 ? '99+' : count}
+    </span>
+  ) : null;
 
 // Planet with an orbiting moon, used as the brand mark
 const Logo = () => (
@@ -25,6 +38,8 @@ const tabClass = ({ isActive }) =>
 
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const { data: requestData } = useQuery(followRequestsQuery(user?.id));
+  const requestCount = user ? requestData?.count || 0 : 0;
 
   return (
     <>
@@ -42,6 +57,12 @@ const Navbar = () => {
                   <NavLink to="/" end className={linkClass}>Feed</NavLink>
                   <NavLink to="/explore" className={linkClass}>Explore</NavLink>
                   <NavLink to="/users" className={linkClass}>People</NavLink>
+                  <NavLink to="/requests" className={linkClass}>
+                    <span className="inline-flex items-center gap-1.5">
+                      Requests
+                      <Badge count={requestCount} />
+                    </span>
+                  </NavLink>
                   <NavLink to="/profile" end className={linkClass}>
                     <span className="inline-block max-w-[10rem] truncate align-bottom">@{user.username}</span>
                   </NavLink>
@@ -100,6 +121,13 @@ const Navbar = () => {
             <NavLink to="/users" className={tabClass}>
               <Users className="w-5 h-5" />
               People
+            </NavLink>
+            <NavLink to="/requests" className={tabClass}>
+              <span className="relative">
+                <UserPlus className="w-5 h-5" />
+                <Badge count={requestCount} className="absolute -top-1.5 -right-2.5" />
+              </span>
+              Requests
             </NavLink>
             <NavLink to="/profile" end className={tabClass}>
               <User className="w-5 h-5" />
