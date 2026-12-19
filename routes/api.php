@@ -53,6 +53,9 @@ Route::middleware('auth:sanctum')->group(function () {
     // Feed route - Instagram-like home feed
     Route::get('/feed', [PostController::class, 'feed']);
 
+    // Explore grid - followed users' posts, or random posts if following nobody
+    Route::get('/explore', [PostController::class, 'explore']);
+
     // Post Routes - UPDATED: Now handles image uploads directly
     Route::apiResource('/posts', PostController::class);
 

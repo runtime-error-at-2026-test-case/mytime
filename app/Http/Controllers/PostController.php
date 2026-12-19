@@ -33,17 +33,39 @@ class PostController extends Controller
         $followingIds = $user->followings()->pluck('following_id');
         $followingIds[] = $user->id;
 
-        $posts = Post::with([
-                'user:id,name,username,image_url',
-                'likes.user:id,name,username',
-                'comments.user:id,name,username'
-            ])
+        $posts = Post::with('user:id,name,username,image_url')
             ->withCount(['likes', 'comments'])
+            ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $user->id)])
             ->whereIn('user_id', $followingIds)
             ->latest()
             ->paginate(15);
 
         return response()->json($posts);
+    }
+
+    // Explore grid: posts from the user's followers (people who follow them).
+    // If nobody follows the user, or their followers haven't posted, they get
+    // a random selection of other users' posts instead.
+    public function explore(Request $request)
+    {
+        $user = $request->user();
+        $followerIds = $user->followers()->pluck('follower_id');
+
+        $base = fn () => Post::with('user:id,name,username,image_url')
+            ->withCount(['likes', 'comments'])
+            ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $user->id)]);
+
+        if ($followerIds->isNotEmpty()) {
+            $posts = $base()->whereIn('user_id', $followerIds)->latest()->limit(60)->get();
+
+            if ($posts->isNotEmpty()) {
+                return response()->json(['mode' => 'followers', 'data' => $posts]);
+            }
+        }
+
+        $posts = $base()->where('user_id', '!=', $user->id)->inRandomOrder()->limit(30)->get();
+
+        return response()->json(['mode' => 'random', 'data' => $posts]);
     }
 
     public function store(Request $request)

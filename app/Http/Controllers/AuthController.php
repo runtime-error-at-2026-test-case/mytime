@@ -9,12 +9,24 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    // Postgres compares text case-sensitively, so 'unique:users' alone lets
+    // "Lily" and "lily" (or two casings of one email) register as separate users.
+    private function uniqueIgnoringCase(string $column)
+    {
+        return function ($attribute, $value, $fail) use ($column) {
+            if (is_string($value)
+                && User::whereRaw("lower({$column}) = ?", [mb_strtolower($value)])->exists()) {
+                $fail("The {$column} has already been taken.");
+            }
+        };
+    }
+
     public function register(Request $request)
     {
         $validatedData = $request->validate([
             'name' => 'required|string|max:255',
-            'username' => ['required', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', 'unique:users'],
-            'email' => 'required|string|email|max:255|unique:users',
+            'username' => ['required', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', $this->uniqueIgnoringCase('username')],
+            'email' => ['required', 'string', 'email', 'max:255', $this->uniqueIgnoringCase('email')],
             'password' => 'required|string|min:8|confirmed',
             'bio' => 'nullable|string|max:500',
             'image_url' => 'nullable|url|max:500',
