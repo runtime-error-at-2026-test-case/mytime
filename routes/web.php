@@ -14,4 +14,3 @@ Route::get('/', function () {
         ]
     ]);
 });
-

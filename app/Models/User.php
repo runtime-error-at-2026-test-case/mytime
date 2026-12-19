@@ -23,6 +23,7 @@ class User extends Authenticatable
     protected $hidden = [
         'password',
         'remember_token',
+        'email', // private: only shown to the owner via makeVisible('email')
     ];
 
     protected $casts = [
@@ -74,21 +75,6 @@ class User extends Authenticatable
     public function getAvatarAttribute()
     {
         return $this->image_url;
-    }
-
-    public function getPostsCountAttribute(): int
-    {
-        return $this->posts()->count();
-    }
-
-    public function getFollowersCountAttribute(): int
-    {
-        return $this->followers()->count();
-    }
-
-    public function getFollowingsCountAttribute(): int
-    {
-        return $this->followings()->count();
     }
 
     // Scopes

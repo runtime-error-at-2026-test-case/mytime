@@ -27,9 +27,12 @@ Route::get('/users/{identifier}/profile', function (Request $request, $identifie
     $user->loadCount(['followers', 'followings', 'posts']);
     
     // Check if current user follows this user (if authenticated)
-    $isFollowing = false;
-    if ($request->user()) {
-        $isFollowing = $request->user()->isFollowing($user);
+    // This route is outside the auth:sanctum group, so resolve the token user explicitly
+    $viewer = $request->user('sanctum');
+    $isFollowing = $viewer ? $viewer->isFollowing($user) : false;
+
+    if ($viewer && $viewer->id === $user->id) {
+        $user->makeVisible('email');
     }
     
     return response()->json([
@@ -38,15 +41,13 @@ Route::get('/users/{identifier}/profile', function (Request $request, $identifie
     ]);
 });
 
-
-
 // Protected Routes (Require Auth Token)
 Route::middleware('auth:sanctum')->group(function () {
     // Auth Routes
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::post('/profile/update', [AuthController::class, 'updateProfile']);
     Route::get('/user', function (Request $request) {
-        return $request->user();
+        return $request->user()->makeVisible('email');
     });
 
     // Feed route - Instagram-like home feed

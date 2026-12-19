@@ -5,15 +5,19 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Models\Post; // ADD THIS IMPORT
 use Illuminate\Http\Request;
-use App\Http\Resources\UserResource;
 
 class UserController extends Controller
 {
     public function index(Request $request)
     {
-        $users = User::where('id', '!=', $request->user()->id)
-                    ->select('id', 'name', 'username', 'email', 'image_url', 'bio')
+        $currentUserId = $request->user()->id;
+
+        $users = User::where('id', '!=', $currentUserId)
+                    ->select('id', 'name', 'username', 'image_url', 'bio', 'created_at')
                     ->withCount(['followers', 'followings', 'posts'])
+                    ->withExists(['followers as is_followed_by_auth' => function ($query) use ($currentUserId) {
+                        $query->where('follower_id', $currentUserId);
+                    }])
                     ->latest()
                     ->get();
     

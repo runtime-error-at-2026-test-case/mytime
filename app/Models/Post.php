@@ -15,6 +15,17 @@ class Post extends Model
         'image_url'
     ];
 
+    protected static function booted(): void
+    {
+        // Likes are polymorphic, so the DB cascade can't remove them.
+        static::deleting(function (Post $post) {
+            Like::where('likeable_type', Comment::class)
+                ->whereIn('likeable_id', $post->comments()->pluck('id'))
+                ->delete();
+            $post->likes()->delete();
+        });
+    }
+
     public function user()
     {
         return $this->belongsTo(User::class);
@@ -59,18 +70,6 @@ class Post extends Model
     public function hasImage()
     {
         return !is_null($this->image_url);
-    }
-
-    // Get like count
-    public function getLikesCountAttribute()
-    {
-        return $this->likes()->count();
-    }
-
-    // Get comment count
-    public function getCommentsCountAttribute()
-    {
-        return $this->comments()->count();
     }
 
     // Get time since posted (human readable)

@@ -6,7 +6,8 @@ use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\Rule;
 
 class CommentController extends Controller
 {
@@ -24,56 +25,48 @@ class CommentController extends Controller
     }
 
     public function store(Request $request, Post $post)
-    {
-        try {
-            $request->validate([
-                'content' => 'required|string|max:1000',
-                'parent_id' => 'nullable|exists:comments,id'
-            ]);
+{
+    // Simple validation first
+    $request->validate([
+        'content' => 'required|string|max:1000',
+        // A reply must point at an existing comment on the same post
+        'parent_id' => [
+            'nullable',
+            'integer',
+            Rule::exists('comments', 'id')->where('post_id', $post->id),
+        ],
+    ]);
 
-            $comment = Comment::create([
-                'content' => $request->content,
-                'user_id' => $request->user()->id,
-                'post_id' => $post->id,
-                'parent_id' => $request->parent_id
-            ]);
+    try {
+        $comment = Comment::create([
+            'content' => $request->content,
+            'user_id' => $request->user()->id,
+            'post_id' => $post->id,
+            'parent_id' => $request->input('parent_id'),
+        ]);
 
-            $comment->load('user:id,name,username,image_url');
+        // Load user data
+        $comment->load('user:id,name,username,image_url');
 
-            return response()->json($comment, 201);
-            
-        } catch (\Illuminate\Validation\ValidationException $e) {
-            return response()->json([
-                'error' => 'Validation failed',
-                'messages' => $e->errors()
-            ], 422);
-        } catch (\Exception $e) {
-            return response()->json([
-                'error' => 'Failed to create comment',
-                'message' => 'An error occurred while creating the comment'
-            ], 500);
-        }
+        return response()->json($comment, 201);
+        
+    } catch (\Exception $e) {
+        Log::error('Failed to create comment: ' . $e->getMessage());
+        return response()->json([
+            'error' => 'Failed to create comment',
+            'message' => 'Failed to create comment. Please try again.'
+        ], 500);
     }
+}
 
     public function destroy(Request $request, Comment $comment)
     {
-        try {
-            if ($comment->user_id !== $request->user()->id) {
-                return response()->json([
-                    'error' => 'Unauthorized',
-                    'message' => 'You can only delete your own comments'
-                ], 403);
-            }
-
-            $comment->delete();
-            return response()->json(['message' => 'Comment deleted successfully']);
-            
-        } catch (\Exception $e) {
-            return response()->json([
-                'error' => 'Comment deletion failed',
-                'message' => 'An error occurred while deleting the comment'
-            ], 500);
+        if ($comment->user_id !== $request->user()->id) {
+            return response()->json(['message' => 'Unauthorized'], 403);
         }
+
+        $comment->delete();
+        return response()->json(['message' => 'Comment deleted successfully']);
     }
 
     public function userComments(Request $request)
