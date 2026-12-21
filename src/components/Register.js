@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import { API_URL } from '../services/api';
 import { useNavigate, Link } from 'react-router-dom';
+import PasswordInput from './PasswordInput';
 
 // Same rule as the backend: letters, numbers, underscores, at least one letter
 const USERNAME_PATTERN = /^(?=.*[A-Za-z])[A-Za-z0-9_]+$/;
@@ -37,6 +38,9 @@ const Register = () => {
   const [fieldErrors, setFieldErrors] = useState({});
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  // One switch for both password fields, so they show or hide together.
+  const [showPasswords, setShowPasswords] = useState(false);
+  const togglePasswords = () => setShowPasswords((v) => !v);
 
   const { login } = useAuth();
   const navigate = useNavigate();
@@ -178,8 +182,9 @@ const Register = () => {
           <FieldError field="email" />
         </div>
         <div className="mb-4">
-          <input
-            type="password"
+          <PasswordInput
+            shown={showPasswords}
+            onToggle={togglePasswords}
             name="password"
             placeholder="Password"
             autoComplete="new-password"
@@ -196,8 +201,9 @@ const Register = () => {
           )}
         </div>
         <div className="mb-6">
-          <input
-            type="password"
+          <PasswordInput
+            shown={showPasswords}
+            onToggle={togglePasswords}
             name="password_confirmation"
             placeholder="Confirm Password"
             autoComplete="new-password"
