@@ -15,21 +15,6 @@ use Illuminate\Support\Facades\Route;
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login'])->name('login');
 
-// TEMPORARY: shows the caller only their own address headers, to learn which
-// header Render fills with the real visitor address. Remove after checking.
-Route::get('/_addr-check', function (Request $request) {
-    $h = fn ($name) => $request->headers->get($name);
-
-    return response()->json([
-        'remote_addr' => $request->server('REMOTE_ADDR'),
-        'laravel_ip' => $request->ip(),
-        'x_forwarded_for' => $h('X-Forwarded-For'),
-        'x_real_ip' => $h('X-Real-IP'),
-        'true_client_ip' => $h('True-Client-IP'),
-        'cf_connecting_ip' => $h('CF-Connecting-IP'),
-        'forwarded' => $h('Forwarded'),
-    ]);
-})->middleware('throttle:10,1');
 
 // User profile route (public - so anyone can view profiles)
 Route::get('/users/{identifier}/profile', function (Request $request, $identifier) {

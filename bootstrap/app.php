@@ -13,10 +13,6 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
-    // Render sits behind a proxy: trust only the immediate hop so $request->ip()
-    // is the visitor's address (used by the login lockout), not the proxy's.
-    $middleware->trustProxies(at: '*');
-
     // Disable CSRF protection for all routes
     $middleware->validateCsrfTokens(except: [
         '*',
