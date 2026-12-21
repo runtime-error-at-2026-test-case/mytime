@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import { API_URL } from '../services/api';
@@ -11,7 +11,26 @@ const Login = () => {
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [now, setNow] = useState(Date.now());
+
+  // Tick once a second while a lockout is running, so the countdown updates.
+  useEffect(() => {
+    if (lockedUntil <= Date.now()) return undefined;
+    const id = setInterval(() => {
+      setNow(Date.now());
+      if (Date.now() >= lockedUntil) {
+        setLockedUntil(0);
+        setError('');
+      }
+    }, 1000);
+    return () => clearInterval(id);
+  }, [lockedUntil]);
+
+  const secondsLeft = Math.max(0, Math.ceil((lockedUntil - now) / 1000));
+  const isLocked = secondsLeft > 0;
+  const countdown = `${Math.floor(secondsLeft / 60)}:${String(secondsLeft % 60).padStart(2, '0')}`;
+
   const { login } = useAuth();
   const navigate = useNavigate();
 
@@ -31,6 +50,13 @@ const Login = () => {
       navigate('/');
       
     } catch (error) {
+      if (error.response?.status === 429) {
+        const retry = Number(error.response.data?.retry_after) || 600;
+        setNow(Date.now());
+        setLockedUntil(Date.now() + retry * 1000);
+        setError('Too many failed attempts. For your safety, login is paused.');
+        return;
+      }
       setError(error.response?.data?.message || error.response?.data?.error || 'Login failed. Please try again.');
     } finally {
       setLoading(false);
@@ -48,6 +74,9 @@ const Login = () => {
       {error && (
         <div className="bg-red-500/10 border border-red-500/40 text-red-300 px-4 py-3 rounded mb-4">
           {error}
+          {isLocked && (
+            <span className="block mt-1 text-sm">Try again in <strong>{countdown}</strong>.</span>
+          )}
         </div>
       )}
       
@@ -75,9 +104,9 @@ const Login = () => {
         <button 
           type="submit" 
           className="w-full btn-cosmic py-2.5 rounded-full"
-          disabled={loading}
+          disabled={loading || isLocked}
         >
-          {loading ? 'Launching...' : 'Login'}
+          {loading ? 'Launching...' : isLocked ? `Locked (${countdown})` : 'Login'}
         </button>
 
         <p className="mt-5 text-center text-sm text-slate-400">
