@@ -5,74 +5,91 @@ namespace App\Services;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Login lockout with a sliding window.
+ * Login lockout with a sliding window, at two levels:
  *
- * If one account fails its password MAX_FAILURES times from one network
- * address within any WINDOW_SECONDS span, that account is blocked from that
- * address for LOCK_SECONDS. A successful login clears the failures.
+ *  - Per account + network address: PAIR_MAX failures within WINDOW_SECONDS
+ *    blocks that account from that address for LOCK_SECONDS.
+ *  - Per account, any address: ACCOUNT_MAX failures within WINDOW_SECONDS
+ *    blocks that account everywhere for LOCK_SECONDS. This backstop holds even
+ *    if an attacker rotates or fakes addresses.
  *
+ * A successful login clears the failure counts (not an active block).
  * Keys are hashed, so the cache never holds a username, email or IP in plain text.
  */
 class LoginThrottle
 {
-    public const MAX_FAILURES = 5;
+    public const PAIR_MAX = 5;
+    public const ACCOUNT_MAX = 20;
     public const WINDOW_SECONDS = 300;   // 5 minutes, sliding
-    public const LOCK_SECONDS = 600;     // 10 minutes
+    public const LOCK_SECONDS = 300;     // 5 minutes
 
-    private string $key;
+    /** @var array<string,int> hashed key => failure limit */
+    private array $scopes;
 
     public function __construct(string $login, ?string $ip)
     {
-        $this->key = hash('sha256', mb_strtolower(trim($login)) . '|' . ($ip ?? 'unknown'));
+        $account = mb_strtolower(trim($login));
+
+        $this->scopes = [
+            'pair:' . hash('sha256', $account . '|' . ($ip ?? 'unknown')) => self::PAIR_MAX,
+            'acct:' . hash('sha256', $account) => self::ACCOUNT_MAX,
+        ];
     }
 
-    /** Seconds left on an active block, or 0 if not blocked. */
+    /** Seconds left on the longest active block, or 0 if not blocked. */
     public function secondsLocked(): int
     {
-        $until = (int) Cache::get($this->lockKey(), 0);
+        $now = now()->getTimestamp();
+        $left = 0;
 
-        return max(0, $until - now()->getTimestamp());
+        foreach (array_keys($this->scopes) as $key) {
+            $left = max($left, (int) Cache::get('login_lock:' . $key, 0) - $now);
+        }
+
+        return max(0, $left);
     }
 
     /** Record one failure. Returns seconds locked (0 if this failure did not cause a block). */
     public function recordFailure(): int
     {
-        return Cache::lock('login_mutex:' . $this->key, 5)->block(5, function () {
-            $now = now()->getTimestamp();
-            $cutoff = $now - self::WINDOW_SECONDS;
+        $locked = 0;
 
-            $failures = array_values(array_filter(
-                (array) Cache::get($this->failKey(), []),
-                fn ($t) => (int) $t > $cutoff
-            ));
-            $failures[] = $now;
+        foreach ($this->scopes as $key => $max) {
+            $locked = max($locked, $this->recordOn($key, $max));
+        }
 
-            if (count($failures) >= self::MAX_FAILURES) {
-                $until = $now + self::LOCK_SECONDS;
-                Cache::put($this->lockKey(), $until, self::LOCK_SECONDS);
-                Cache::forget($this->failKey());
-
-                return self::LOCK_SECONDS;
-            }
-
-            Cache::put($this->failKey(), $failures, self::WINDOW_SECONDS);
-
-            return 0;
-        });
+        return $locked;
     }
 
     public function clear(): void
     {
-        Cache::forget($this->failKey());
+        foreach (array_keys($this->scopes) as $key) {
+            Cache::forget('login_fail:' . $key);
+        }
     }
 
-    private function failKey(): string
+    private function recordOn(string $key, int $max): int
     {
-        return 'login_fail:' . $this->key;
-    }
+        return Cache::lock('login_mutex:' . $key, 5)->block(5, function () use ($key, $max) {
+            $now = now()->getTimestamp();
+            $cutoff = $now - self::WINDOW_SECONDS;
 
-    private function lockKey(): string
-    {
-        return 'login_lock:' . $this->key;
+            $failures = array_values(array_filter(
+                (array) Cache::get('login_fail:' . $key, []),
+                fn ($t) => (int) $t > $cutoff
+            ));
+            $failures[] = $now;
+
+            if (count($failures) >= $max) {
+                Cache::put('login_lock:' . $key, $now + self::LOCK_SECONDS, self::LOCK_SECONDS);
+                Cache::forget('login_fail:' . $key);
+
+                return self::LOCK_SECONDS;
+            }
+
+            Cache::put('login_fail:' . $key, $failures, self::WINDOW_SECONDS);
+
+            return 0;
+        });
     }
 }
