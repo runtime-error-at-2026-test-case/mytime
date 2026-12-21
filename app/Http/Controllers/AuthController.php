@@ -3,12 +3,26 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\LoginThrottle;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    // Hash of a random string nobody knows; only used to keep timing equal for unknown accounts.
+    private const DUMMY_HASH = '$2y$12$Ww2ugQeRLvaaNj4lnlRFl..Cnc8.mXspDOBg6TISnk1NlFw/FFOaa';
+
+    private function lockedResponse(int $seconds)
+    {
+        $minutes = (int) ceil($seconds / 60);
+
+        return response()->json([
+            'message' => "Too many failed attempts. Try again in {$minutes} minute" . ($minutes === 1 ? '' : 's') . '.',
+            'retry_after' => $seconds,
+        ], 429)->header('Retry-After', (string) $seconds);
+    }
+
     // Postgres compares text case-sensitively, so 'unique:users' alone lets
     // "Lily" and "lily" (or two casings of one email) register as separate users.
     private function uniqueIgnoringCase(string $column)
@@ -59,15 +73,37 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
+        $throttle = new LoginThrottle((string) $request->login, $request->ip());
+
+        // Checked before the password, so even the right password waits out a block.
+        if ($seconds = $throttle->secondsLocked()) {
+            return $this->lockedResponse($seconds);
+        }
+
         $user = User::where('email', $request->login)
                     ->orWhere('username', $request->login)
                     ->first();
 
-        if (! $user || ! Hash::check($request->password, $user->password)) {
+        // Unknown accounts still run a hash check, so response time does not
+        // reveal which usernames exist.
+        if ($user) {
+            $valid = Hash::check($request->password, $user->password);
+        } else {
+            Hash::check($request->password, self::DUMMY_HASH);
+            $valid = false;
+        }
+
+        if (! $valid) {
+            if ($seconds = $throttle->recordFailure()) {
+                return $this->lockedResponse($seconds);
+            }
+
             throw ValidationException::withMessages([
                 'login' => ['The provided credentials are incorrect.'],
             ]);
         }
+
+        $throttle->clear();
 
         // REMOVED: $user->tokens()->delete(); // Allow multiple device login
         $token = $user->createToken('auth_token')->plainTextToken;
