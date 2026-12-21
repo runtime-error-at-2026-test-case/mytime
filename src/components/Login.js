@@ -3,20 +3,36 @@ import { useAuth } from '../context/AuthContext';
 import axios from 'axios';
 import { API_URL } from '../services/api';
 import { useNavigate, Link } from 'react-router-dom';
+import PasswordInput from './PasswordInput';
+
+const LOCK_KEY = 'login_locked_until';
+const LOCK_MESSAGE = 'Too many failed attempts. For your safety, login is paused.';
 
 const Login = () => {
   const [formData, setFormData] = useState({
     login: '', // Changed from 'email' to 'login'
     password: ''
   });
-  const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [lockedUntil, setLockedUntil] = useState(0);
+  const [showPassword, setShowPassword] = useState(false);
+  // The lock end time is kept in localStorage so a refresh or reopened tab
+  // keeps the Login button disabled until the wait is over.
+  const [lockedUntil, setLockedUntil] = useState(() => {
+    const saved = Number(localStorage.getItem(LOCK_KEY)) || 0;
+    return saved > Date.now() ? saved : 0;
+  });
   const [now, setNow] = useState(Date.now());
+  const [error, setError] = useState(() =>
+    lockedUntil > Date.now() ? LOCK_MESSAGE : ''
+  );
 
   // Tick once a second while a lockout is running, so the countdown updates.
   useEffect(() => {
-    if (lockedUntil <= Date.now()) return undefined;
+    if (lockedUntil <= Date.now()) {
+      localStorage.removeItem(LOCK_KEY);
+      return undefined;
+    }
+    localStorage.setItem(LOCK_KEY, String(lockedUntil));
     const id = setInterval(() => {
       setNow(Date.now());
       if (Date.now() >= lockedUntil) {
@@ -51,10 +67,10 @@ const Login = () => {
       
     } catch (error) {
       if (error.response?.status === 429) {
-        const retry = Number(error.response.data?.retry_after) || 600;
+        const retry = Number(error.response.data?.retry_after) || 300;
         setNow(Date.now());
         setLockedUntil(Date.now() + retry * 1000);
-        setError('Too many failed attempts. For your safety, login is paused.');
+        setError(LOCK_MESSAGE);
         return;
       }
       setError(error.response?.data?.message || error.response?.data?.error || 'Login failed. Please try again.');
@@ -92,9 +108,11 @@ const Login = () => {
           />
         </div>
         <div className="mb-4">
-          <input
-            type="password"
+          <PasswordInput
+            shown={showPassword}
+            onToggle={() => setShowPassword((v) => !v)}
             placeholder="Password"
+            autoComplete="current-password"
             className="w-full px-4 py-2.5 border border-white/15 rounded-xl"
             value={formData.password}
             onChange={(e) => setFormData({...formData, password: e.target.value})}
