@@ -72,6 +72,7 @@ class CommentController extends Controller
     public function userComments(Request $request)
     {
         $comments = $request->user()->comments()
+            ->whereHas('post', fn ($q) => $q->visibleTo($request->user()))
             ->with(['post:id,content,image_url', 'post.user:id,name,username'])
             ->withCount(['replies', 'likes'])
             ->latest()
@@ -80,9 +81,11 @@ class CommentController extends Controller
         return response()->json($comments);
     }
 
-    public function userCommentsById(User $user)
+    public function userCommentsById(Request $request, User $user)
     {
+        // Only comments on posts the viewer may see
         $comments = $user->comments()
+            ->whereHas('post', fn ($q) => $q->visibleTo($request->user()))
             ->with(['post:id,content,image_url', 'post.user:id,name,username'])
             ->withCount(['replies', 'likes'])
             ->latest()

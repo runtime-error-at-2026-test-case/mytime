@@ -12,7 +12,12 @@ class Post extends Model
     protected $fillable = [
         'user_id',
         'content',
-        'image_url'
+        'image_url',
+        'image_urls',
+    ];
+
+    protected $casts = [
+        'image_urls' => 'array',
     ];
 
     protected static function booted(): void
@@ -24,6 +29,27 @@ class Post extends Model
                 ->delete();
             $post->likes()->delete();
         });
+    }
+
+    // Every picture of the post. Posts made before multiple pictures only have image_url.
+    public function allImageUrls(): array
+    {
+        return $this->image_urls ?: array_filter([$this->image_url]);
+    }
+
+    // Posts a user may see: their own, those of people they follow (Feed), and
+    // those of people who follow them (Explore). Only accepted follows count.
+    public function scopeVisibleTo($query, User $viewer)
+    {
+        return $query->where(fn ($q) => $q
+            ->where('user_id', $viewer->id)
+            ->orWhereIn('user_id', $viewer->followings()->select('users.id'))
+            ->orWhereIn('user_id', $viewer->followers()->select('users.id')));
+    }
+
+    public function isVisibleTo(User $viewer): bool
+    {
+        return static::whereKey($this->id)->visibleTo($viewer)->exists();
     }
 
     public function user()

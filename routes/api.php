@@ -7,6 +7,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\CloudinaryController;
 use App\Http\Controllers\FollowController;
 use App\Http\Controllers\UserController;
+use App\Http\Middleware\EnsurePostVisible;
 use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -61,17 +62,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/explore', [PostController::class, 'explore']);
 
     // Post Routes - UPDATED: Now handles image uploads directly
-    Route::apiResource('/posts', PostController::class);
+    Route::apiResource('/posts', PostController::class)
+        ->middlewareFor('show', EnsurePostVisible::class);
 
     // Like Routes
-    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike']);
-    Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes']);
-    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike']);
-    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes']);
+    Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike'])->middleware(EnsurePostVisible::class);
+    Route::get('/posts/{post}/likes', [LikeController::class, 'getPostLikes'])->middleware(EnsurePostVisible::class);
+    Route::post('/comments/{comment}/like', [LikeController::class, 'toggleCommentLike'])->middleware(EnsurePostVisible::class);
+    Route::get('/comments/{comment}/likes', [LikeController::class, 'getCommentLikes'])->middleware(EnsurePostVisible::class);
 
     // Comment Routes
-    Route::get('/posts/{post}/comments', [CommentController::class, 'index']);
-    Route::post('/posts/{post}/comments', [CommentController::class, 'store']);
+    Route::get('/posts/{post}/comments', [CommentController::class, 'index'])->middleware(EnsurePostVisible::class);
+    Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->middleware(EnsurePostVisible::class);
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
     Route::get('/user/comments', [CommentController::class, 'userComments']);
     Route::get('/users/{user}/comments', [CommentController::class, 'userCommentsById']);

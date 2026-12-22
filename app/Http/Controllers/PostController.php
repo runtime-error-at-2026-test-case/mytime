@@ -3,15 +3,20 @@
 namespace App\Http\Controllers;
 
 use App\Models\Post;
+use App\Services\ImageStore;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
-use Cloudinary\Cloudinary;
-use Cloudinary\Configuration\Configuration;
-use Exception;
+use Throwable;
 use Illuminate\Support\Facades\Log;
 
 class PostController extends Controller
 {
+    private const MAX_IMAGES = 10;
+
+    public function __construct(private ImageStore $images)
+    {
+    }
+
     public function index(Request $request)
     {
         $userId = $request->user()->id;
@@ -19,6 +24,7 @@ class PostController extends Controller
         $posts = Post::with('user:id,name,username,image_url')
             ->withCount(['likes', 'comments'])
             ->withExists(['likes as is_liked' => fn ($q) => $q->where('user_id', $userId)])
+            ->visibleTo($request->user())
             ->latest()
             ->paginate(15);
 
@@ -70,14 +76,26 @@ class PostController extends Controller
 
     public function store(Request $request)
     {
+        // Pictures are optional. 'images' is a list; 'image' is one picture, as
+        // sent by older versions of the site.
+        $files = $this->uploadedImages($request);
+
         $validator = Validator::make($request->all(), [
             'content' => 'nullable|string|max:500',
             'image' => 'nullable|image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+            'images' => 'nullable|array|max:' . self::MAX_IMAGES,
+            'images.*' => 'image|mimes:jpeg,png,jpg,gif,webp|max:5120',
+        ], [
+            'images.max' => 'You can add up to ' . self::MAX_IMAGES . ' pictures to one post.',
+            'images.*.image' => 'Only pictures can be added to a post.',
+            'images.*.mimes' => 'Pictures must be JPEG, PNG, GIF or WEBP.',
+            'images.*.max' => 'Each picture must be smaller than 5MB.',
+            'images.*.uploaded' => 'A picture could not be uploaded. It may be too large.',
         ]);
 
         // Custom validation to ensure at least one field is present
-        $validator->after(function ($validator) use ($request) {
-            if (empty($request->content) && !$request->hasFile('image')) {
+        $validator->after(function ($validator) use ($request, $files) {
+            if (blank($request->input('content')) && !$files) {
                 $validator->errors()->add('content', 'Either content or image is required.');
             }
         });
@@ -89,56 +107,35 @@ class PostController extends Controller
             ], 422);
         }
 
-        $postData = ['user_id' => $request->user()->id];
-        
-        // Add content if provided
-        if ($request->has('content') && !empty($request->content)) {
-            $postData['content'] = $request->content;
+        try {
+            $urls = $this->images->uploadMany($files);
+        } catch (Throwable $e) {
+            Log::error('Cloudinary upload failed: ' . $e->getMessage());
+            return response()->json([
+                'error' => 'Image upload failed',
+                'message' => 'Image upload failed. Please try again.'
+            ], 500);
         }
 
-        // Handle image upload if present
-        if ($request->hasFile('image')) {
-            try {
-                $imageUrl = $this->uploadToCloudinary($request->file('image'));
-                $postData['image_url'] = $imageUrl;
-            } catch (Exception $e) {
-                Log::error('Cloudinary upload failed: ' . $e->getMessage());
-                return response()->json([
-                    'error' => 'Image upload failed',
-                    'message' => 'Image upload failed. Please try again.'
-                ], 500);
-            }
-        }
+        $post = Post::create([
+            'user_id' => $request->user()->id,
+            'content' => $request->input('content'),
+            'image_url' => $urls[0] ?? null,
+            'image_urls' => $urls ?: null,
+        ]);
 
-        $post = Post::create($postData);
-        
         $post->load('user:id,name,username,image_url');
         $post->loadCount(['likes', 'comments']);
 
         return response()->json($post, 201);
     }
 
-    private function uploadToCloudinary($file)
+    /** @return \Illuminate\Http\UploadedFile[] */
+    private function uploadedImages(Request $request): array
     {
-        $configuration = new Configuration();
-        $configuration->cloud->cloudName = config('cloudinary.cloud_name');
-        $configuration->cloud->apiKey = config('cloudinary.api_key');
-        $configuration->cloud->apiSecret = config('cloudinary.api_secret');
-        $configuration->url->secure = true;
+        $files = $request->file('images') ?? $request->file('image') ?? [];
 
-        $cloudinary = new Cloudinary($configuration);
-
-        $uploadResult = $cloudinary->uploadApi()->upload(
-            $file->getRealPath(),
-            [
-                'folder' => 'social_app',
-                'public_id' => 'img_' . time() . '_' . uniqid(),
-                'overwrite' => true,
-                'resource_type' => 'image'
-            ]
-        );
-
-        return $uploadResult['secure_url'];
+        return array_values(is_array($files) ? $files : [$files]);
     }
 
     public function show(Post $post)
@@ -189,9 +186,10 @@ class PostController extends Controller
         // Handle image upload if present
         if ($request->hasFile('image')) {
             try {
-                $imageUrl = $this->uploadToCloudinary($request->file('image'));
+                $imageUrl = $this->images->upload($request->file('image'));
                 $updateData['image_url'] = $imageUrl;
-            } catch (Exception $e) {
+                $updateData['image_urls'] = [$imageUrl];
+            } catch (Throwable $e) {
                 Log::error('Cloudinary upload failed: ' . $e->getMessage());
                 return response()->json([
                     'error' => 'Image upload failed',
@@ -200,7 +198,13 @@ class PostController extends Controller
             }
         }
 
+        $oldImages = $post->allImageUrls();
         $post->update($updateData);
+
+        // A replaced picture shouldn't stay reachable
+        if (isset($updateData['image_urls'])) {
+            $this->images->delete($oldImages);
+        }
         
         $post->load('user:id,name,username,image_url');
         $post->loadCount(['likes', 'comments']);
@@ -214,7 +218,10 @@ class PostController extends Controller
             return response()->json(['message' => 'Unauthorized'], 403);
         }
 
+        $imageUrls = $post->allImageUrls();
         $post->delete();
+        // Deleting a post also deletes its pictures from Cloudinary
+        $this->images->delete($imageUrls);
 
         return response()->json(['message' => 'Post deleted successfully']);
     }

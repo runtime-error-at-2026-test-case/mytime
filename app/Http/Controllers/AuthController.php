@@ -3,10 +3,14 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use App\Services\ImageStore;
 use App\Services\LoginThrottle;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class AuthController extends Controller
 {
@@ -41,11 +45,13 @@ class AuthController extends Controller
 
     // Postgres compares text case-sensitively, so 'unique:users' alone lets
     // "Lily" and "lily" (or two casings of one email) register as separate users.
-    private function uniqueIgnoringCase(string $column)
+    private function uniqueIgnoringCase(string $column, ?int $exceptUserId = null)
     {
-        return function ($attribute, $value, $fail) use ($column) {
+        return function ($attribute, $value, $fail) use ($column, $exceptUserId) {
             if (is_string($value)
-                && User::whereRaw("lower({$column}) = ?", [mb_strtolower($value)])->exists()) {
+                && User::whereRaw("lower({$column}) = ?", [mb_strtolower($value)])
+                    ->when($exceptUserId, fn ($q) => $q->whereKeyNot($exceptUserId))
+                    ->exists()) {
                 $fail("The {$column} has already been taken.");
             }
         };
@@ -137,21 +143,54 @@ class AuthController extends Controller
         return response()->json(['message' => 'Logged out successfully']);
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(Request $request, ImageStore $images)
     {
         $user = $request->user();
 
-        $validatedData = $request->validate([
-            'name' => 'sometimes|string|max:255',
-            'username' => ['sometimes', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', 'unique:users,username,'.$user->id],
+        // Picture addresses are never accepted from the browser, only files. An
+        // address could point at someone else's server, which would then see
+        // everybody who looks at this profile.
+        $validated = $request->validate([
+            'name' => 'sometimes|required|string|max:255',
+            'username' => ['sometimes', 'required', 'string', 'max:255', 'regex:/^(?=.*[A-Za-z])[A-Za-z0-9_]+$/', $this->uniqueIgnoringCase('username', $user->id)],
             'bio' => 'nullable|string|max:500',
-            'image_url' => 'nullable|url|max:500', // Added validation
-
+            'avatar' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'cover' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:5120',
+            'remove_avatar' => 'sometimes|boolean',
+            'remove_cover' => 'sometimes|boolean',
         ], [
             'username.regex' => 'Username may only contain letters, numbers and underscores, and must include a letter.',
         ]);
 
-        $user->update($validatedData);
+        $changes = Arr::only($validated, ['name', 'username', 'bio']);
+        $uploaded = [];
+        $replaced = [];
+
+        try {
+            foreach (['avatar' => 'image_url', 'cover' => 'cover_url'] as $field => $column) {
+                if ($request->hasFile($field)) {
+                    $uploaded[] = $changes[$column] = $images->upload($request->file($field));
+                } elseif ($request->boolean("remove_{$field}")) {
+                    $changes[$column] = null;
+                } else {
+                    continue;
+                }
+                $replaced[] = $user->$column;
+            }
+
+            $user->update($changes);
+        } catch (Throwable $e) {
+            // Don't leave pictures behind that no profile uses
+            $images->delete($uploaded);
+            Log::error('Profile update failed: ' . $e->getMessage());
+
+            return response()->json([
+                'message' => 'Could not save your profile. Please try again.',
+            ], 500);
+        }
+
+        // Old pictures are deleted only after the new ones are saved
+        $images->delete($replaced);
 
         return response()->json([
             'user' => $user->fresh()->makeVisible('email'),
