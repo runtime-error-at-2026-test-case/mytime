@@ -1,5 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
+import Avatar from './Avatar';
 
 const UserLink = ({ user, showAvatar = true, showUsername = true }) => {
   if (!user) return null;
@@ -11,9 +12,7 @@ const UserLink = ({ user, showAvatar = true, showUsername = true }) => {
       onClick={(e) => e.stopPropagation()} // Prevent event bubbling
     >
       {showAvatar && (
-        <div className="w-8 h-8 avatar-planet flex items-center justify-center flex-shrink-0">
-          {user.name?.charAt(0)?.toUpperCase() || 'U'}
-        </div>
+        <Avatar user={user} />
       )}
       <div className="min-w-0">
         <div className="font-medium text-sm truncate">{user.name}</div>

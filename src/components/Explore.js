@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import api from '../services/api';
-import { Compass, Search, Heart, MessageCircle } from 'lucide-react';
+import { Compass, Search, Heart, Images, MessageCircle } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { postImages } from '../lib/images';
 
 // Thumbnail grid of posts from people who follow the user.
 // If A follows B, B sees A's posts here. Nobody else's posts appear.
@@ -106,6 +107,9 @@ const Explore = () => {
                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-nebula-600/30 to-indigo-900/40 p-2 sm:p-4">
                   <p className="text-slate-200 text-xs sm:text-sm text-center line-clamp-4 break-words">{post.content}</p>
                 </div>
+              )}
+              {postImages(post).length > 1 && (
+                <Images className="absolute top-2 right-2 w-4 h-4 sm:w-5 sm:h-5 text-white drop-shadow" aria-label="Several pictures" />
               )}
               <div className="absolute inset-0 bg-space-950/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3 sm:gap-6 text-white text-sm">
                 <div className="flex items-center gap-1 sm:gap-2">

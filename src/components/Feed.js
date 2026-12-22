@@ -4,7 +4,8 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import api from '../services/api';
 import CommentSection from './CommentSection';
 import UserLink from './UserLink';
-import ImageUpload from './ImageUpload';
+import { ImageButton, ImagePreviews } from './ImageUpload';
+import PostImages from './PostImages';
 import PostOwnerActions from './PostOwnerActions';
 import { Link } from 'react-router-dom';
 
@@ -88,7 +89,8 @@ const AnimatedPost = ({ children, postId }) => {
 const Feed = () => {
   const queryClient = useQueryClient();
   const [newPost, setNewPost] = useState('');
-  const [selectedImage, setSelectedImage] = useState(null);
+  const [pictures, setPictures] = useState([]); // optional: { file, url }
+  const [preparing, setPreparing] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState('');
   const [openCommentSections, setOpenCommentSections] = useState({});
@@ -117,13 +119,14 @@ const Feed = () => {
   // Create post mutation (uses FormData for image upload)
   const createPostMutation = useMutation({
     mutationFn: async (formData) => {
-      const response = await api.post('/posts', formData);
+      const response = await api.post('/posts', formData, { timeout: 120000 }); // pictures take longer
       return response.data;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['posts'] });
       setNewPost('');
-      setSelectedImage(null);
+      pictures.forEach((p) => URL.revokeObjectURL(p.url));
+      setPictures([]);
       setError('');
       setUploading(false);
     },
@@ -134,56 +137,27 @@ const Feed = () => {
     },
   });
 
-  // Create a new post with image (SINGLE API CALL)
-  const handleCreatePost = async (e) => {
+  // Create a post from the text, the pictures, or both
+  const handleCreatePost = (e) => {
     e.preventDefault();
-    console.log('🔄 Create post started');
 
-    // Validation
-    if (!newPost.trim() && !selectedImage) {
-      setError('Please write something or select an image');
+    if (!newPost.trim() && !pictures.length) {
+      setError('Please write something or add a picture');
       return;
     }
 
     setUploading(true);
     setError('');
 
-    try {
-      const formData = new FormData();
-      
-      // Add content if provided
-      if (newPost.trim()) {
-        formData.append('content', newPost.trim());
-      }
-      
-      // Add image file directly (not URL)
-      if (selectedImage) {
-        formData.append('image', selectedImage);
-        console.log('📤 Adding image file to FormData:', selectedImage.name);
-      }
-
-      console.log('📤 Creating post with FormData');
-      
-      // Use the mutation to create the post (single API call)
-      createPostMutation.mutate(formData);
-
-    } catch (error) {
-      console.error('❌ Error in create post:', error);
-      const errorMessage = error.response?.data?.message || error.message || 'Failed to create post';
-      setError(errorMessage);
-      setUploading(false);
-    }
+    const formData = new FormData();
+    if (newPost.trim()) formData.append('content', newPost.trim());
+    pictures.forEach((p) => formData.append('images[]', p.file));
+    createPostMutation.mutate(formData);
   };
 
-  const handleImageSelect = (file) => {
-    console.log('🖼️ Image selected:', file.name, file.type, file.size);
-    setSelectedImage(file);
-    setError('');
-  };
-
-  const handleRemoveImage = () => {
-    console.log('🗑️ Image removed');
-    setSelectedImage(null);
+  const handleRemovePicture = (picture) => {
+    URL.revokeObjectURL(picture.url);
+    setPictures((list) => list.filter((p) => p !== picture));
   };
 
   // Toggle comment section for a post
@@ -273,22 +247,26 @@ const Feed = () => {
         <div className="glass p-4 sm:p-6 rounded-2xl mb-6">
           <h3 className="text-lg font-semibold mb-4">Send a transmission</h3>
           <form onSubmit={handleCreatePost}>
-            <textarea 
-              placeholder="What did you see in the sky tonight?"
-              className="w-full p-3 border border-white/15 rounded-xl mb-3 resize-none"
-              rows="3"
-              maxLength={500}
-              value={newPost}
-              onChange={(e) => setNewPost(e.target.value)}
-              disabled={uploading}
-            />
-            
-            {/* Image Upload Component */}
-            <ImageUpload
-              onImageSelect={handleImageSelect}
-              selectedImage={selectedImage}
-              onRemoveImage={handleRemoveImage}
-            />
+            <div className="flex items-start gap-2 mb-3">
+              <textarea 
+                placeholder="What did you see in the sky tonight?"
+                className="flex-1 min-w-0 p-3 border border-white/15 rounded-xl resize-none"
+                rows="3"
+                maxLength={500}
+                value={newPost}
+                onChange={(e) => setNewPost(e.target.value)}
+                disabled={uploading}
+              />
+              <ImageButton
+                pictures={pictures}
+                onChange={setPictures}
+                onError={setError}
+                onBusy={setPreparing}
+                disabled={uploading}
+              />
+            </div>
+
+            <ImagePreviews pictures={pictures} onRemove={handleRemovePicture} disabled={uploading || preparing} />
 
             <div className="flex justify-between items-center gap-3 mt-4">
               <span className="text-xs sm:text-sm text-slate-400">
@@ -298,7 +276,7 @@ const Feed = () => {
               <button 
                 type="submit"
                 className="btn-cosmic px-6 py-2 rounded-full transition-colors"
-                disabled={(!newPost.trim() && !selectedImage) || uploading}
+                disabled={(!newPost.trim() && !pictures.length) || uploading || preparing}
               >
                 {uploading ? (
                   <span className="flex items-center">
@@ -353,18 +331,7 @@ const Feed = () => {
               )}
               
               {/* Post Image */}
-              {post.image_url && (
-                <div className="mb-4">
-                  <img
-                    src={post.image_url}
-                    alt="Post content"
-                    className="w-full h-auto rounded-lg max-h-96 object-contain border border-white/10"
-                    onError={(e) => {
-                      e.target.style.display = 'none';
-                    }}
-                  />
-                </div>
-              )}
+              <PostImages post={post} />
               
               {/* Post Engagement Stats */}
               <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">

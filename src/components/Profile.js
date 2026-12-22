@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '../context/AuthContext';
-import { useParams } from 'react-router-dom';
+import { useNavigate, useParams } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import axios from 'axios';
 import api from '../services/api';
 import CommentSection from './CommentSection';
@@ -8,15 +9,21 @@ import FollowButton from './FollowButton';
 import FollowModal from './FollowModal';
 import UserLink from './UserLink';
 import PostOwnerActions from './PostOwnerActions';
+import Avatar from './Avatar';
+import EditProfileModal from './EditProfileModal';
+import PostImages from './PostImages';
 import { Lock } from 'lucide-react';
 
 const Profile = () => {
   // Authentication and routing hooks
-  const { user: currentUser } = useAuth();
+  const { user: currentUser, updateUser } = useAuth();
   const { username } = useParams();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
   
   // State management
   const [profileUser, setProfileUser] = useState(null);
+  const [editingProfile, setEditingProfile] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   // Profiles are private: 'none' | 'pending' | 'accepted', and whether posts can be shown
   const [followStatus, setFollowStatus] = useState('none');
@@ -98,6 +105,19 @@ const Profile = () => {
       ...prev,
       followers_count: newFollowerCount
     }));
+  };
+
+  const closeProfileEditor = useCallback(() => setEditingProfile(false), []);
+
+  // Show the saved profile everywhere: here, on the user's posts and in the feed
+  const handleProfileSaved = (savedUser) => {
+    setProfileUser((prev) => ({ ...prev, ...savedUser }));
+    setUserPosts((prev) => prev.map((p) => ({ ...p, user: { ...p.user, ...savedUser } })));
+    updateUser(savedUser);
+    queryClient.invalidateQueries({ queryKey: ['posts'] });
+    setEditingProfile(false);
+    // The old address stops working when the username changes
+    if (username && username !== savedUser.username) navigate('/profile', { replace: true });
   };
 
   // Modal control functions
@@ -208,15 +228,20 @@ const Profile = () => {
         
         {/* Profile Header Section */}
         <div className="glass rounded-2xl mb-6 overflow-hidden">
-          {/* Nebula banner */}
-          <div className="h-24 bg-gradient-to-r from-nebula-800 via-indigo-700 to-sky-700 relative">
-            <div className="absolute inset-0 banner-stars" aria-hidden="true" />
-          </div>
+          {/* Cover picture, or the nebula banner when there is none */}
+          {profileUser?.cover_url ? (
+            <img src={profileUser.cover_url} alt="" className="block w-full aspect-[3/1] object-cover" />
+          ) : (
+            <div className="h-24 bg-gradient-to-r from-nebula-800 via-indigo-700 to-sky-700 relative">
+              <div className="absolute inset-0 banner-stars" aria-hidden="true" />
+            </div>
+          )}
           <div className="relative p-4 sm:p-6 -mt-12 sm:-mt-14">
           <div className="flex items-start mb-4">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 flex-shrink-0 avatar-planet text-2xl sm:text-3xl mr-4 sm:mr-6 ring-4 ring-space-800 flex items-center justify-center">
-              {profileUser?.name?.charAt(0)?.toUpperCase() || 'U'}
-            </div>
+            <Avatar
+              user={profileUser}
+              className="w-16 h-16 sm:w-20 sm:h-20 text-2xl sm:text-3xl mr-4 sm:mr-6 ring-4 ring-space-800"
+            />
             <div className="flex-1 min-w-0 pt-12 sm:pt-14">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0">
@@ -268,7 +293,10 @@ const Profile = () => {
 
           {/* Edit Profile Button - Only visible on own profile */}
           {isOwnProfile && (
-            <button className="mt-4 btn-cosmic px-4 py-2 rounded-full">
+            <button
+              onClick={() => setEditingProfile(true)}
+              className="mt-4 btn-cosmic px-4 py-2 rounded-full"
+            >
               Edit Profile
             </button>
           )}
@@ -326,19 +354,7 @@ const Profile = () => {
                   <p className="mb-4 text-slate-200 break-words whitespace-pre-wrap">{post.content}</p>
                 )}
                 
-                {/* In Profile.js, add this to the post rendering section: */}
-                {post.image_url && (
-                  <div className="mb-4">
-                    <img
-                      src={post.image_url}
-                      alt="Post content"
-                      className="w-full h-auto rounded-lg max-h-96 object-contain border border-white/10"
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                )}
+                <PostImages post={post} />
                 
                 {/* Post Engagement Statistics */}
                 <div className="flex justify-between text-sm text-slate-400 mb-3 border-b border-white/10 pb-3">
@@ -379,6 +395,10 @@ const Profile = () => {
           )}
         </div>
       </div>
+
+      {editingProfile && profileUser && (
+        <EditProfileModal user={profileUser} onClose={closeProfileEditor} onSaved={handleProfileSaved} />
+      )}
 
       {/* Follow Modal Popup */}
       <FollowModal

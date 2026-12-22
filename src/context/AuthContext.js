@@ -50,6 +50,12 @@ export const AuthProvider = ({ children }) => {
     setUser(userData);
   };
 
+  // Keep the logged-in user up to date after they edit their profile
+  const updateUser = (userData) => {
+    localStorage.setItem('user', JSON.stringify(userData));
+    setUser(userData);
+  };
+
   const logout = () => {
     // Call logout endpoint to revoke token on server side
     api.post('/logout')
@@ -67,6 +73,7 @@ export const AuthProvider = ({ children }) => {
     token,
     login,
     logout,
+    updateUser,
     loading
   };
 

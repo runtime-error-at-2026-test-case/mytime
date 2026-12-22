@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import api from '../services/api';
 import UserLink from './UserLink';
+import Avatar from './Avatar';
 
 const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] }) => {
   const { user } = useAuth();
@@ -65,9 +66,7 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
     <div className={`${depth > 0 ? 'ml-3 sm:ml-6 pl-3 sm:pl-4 border-l-2 border-nebula-500/30' : ''} mb-3`}>
       {/* Comment Content */}
       <div className="flex items-start space-x-3">
-        <div className="w-8 h-8 avatar-planet flex-shrink-0 flex items-center justify-center">
-          {comment.user?.name?.charAt(0)?.toUpperCase() || 'U'}
-        </div>
+        <Avatar user={comment.user} />
         <div className="flex-1 min-w-0">
           {/* Comment Header with Clickable User Link */}
           <div className="flex items-center space-x-2 mb-1">
