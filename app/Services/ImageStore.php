@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Models\Post;
+use App\Models\User;
 use Cloudinary\Cloudinary;
 use Cloudinary\Configuration\Configuration;
 use Illuminate\Http\UploadedFile;
@@ -55,6 +57,9 @@ class ImageStore
      * Deletes pictures the app uploaded. Addresses that aren't in our own
      * Cloudinary folder are ignored. A failure is logged, never thrown: the
      * user's own action (deleting a post, changing a picture) still succeeds.
+     *
+     * Call this after the caller's own row is saved or deleted. A picture that
+     * a profile or post still uses belongs to someone else and is kept.
      */
     public function delete(iterable $urls): void
     {
@@ -65,6 +70,11 @@ class ImageStore
             }
 
             try {
+                if ($this->isInUse($publicId)) {
+                    Log::warning("Kept picture {$publicId}: a profile or post still uses it.");
+                    continue;
+                }
+
                 // invalidate also clears the copies Cloudinary keeps in its cache
                 $this->client()->uploadApi()->destroy($publicId, ['invalidate' => true]);
             } catch (Throwable $e) {
@@ -82,7 +92,19 @@ class ImageStore
         return preg_match($pattern, (string) $url, $m) ? $m[1] : null;
     }
 
-    private function client(): Cloudinary
+    // Compares the picture's name, not the whole address, because one picture can
+    // be written as several addresses (another version number or file type).
+    private function isInUse(string $publicId): bool
+    {
+        $pattern = '%/' . basename($publicId) . '.%';
+
+        return User::where('image_url', 'like', $pattern)->orWhere('cover_url', 'like', $pattern)->exists()
+            || Post::where('image_url', 'like', $pattern)
+                ->orWhereRaw('cast(image_urls as text) like ?', [$pattern])
+                ->exists();
+    }
+
+    protected function client(): Cloudinary
     {
         $configuration = new Configuration();
         $configuration->cloud->cloudName = config('cloudinary.cloud_name');

@@ -65,7 +65,6 @@ class AuthController extends Controller
             'email' => ['required', 'string', 'email', 'max:255', $this->uniqueIgnoringCase('email')],
             'password' => 'required|string|min:8|confirmed',
             'bio' => 'nullable|string|max:500',
-            'image_url' => 'nullable|url|max:500',
         ], [
             'username.regex' => 'Username may only contain letters, numbers and underscores, and must include a letter.',
         ]);
@@ -76,7 +75,6 @@ class AuthController extends Controller
             'email' => $validatedData['email'],
             'password' => Hash::make($validatedData['password']),
             'bio' => $validatedData['bio'] ?? null,
-            'image_url' => $validatedData['image_url'] ?? null,
         ]);
 
         $token = $user->createToken('auth_token')->plainTextToken;
