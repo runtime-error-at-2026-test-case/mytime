@@ -59,7 +59,11 @@ api.interceptors.response.use(
       data: error.response?.data
     });
     
-    if (error.response?.status === 401) {
+    // After a password change, a late answer to the old login must not remove the new one
+    const savedToken = localStorage.getItem('auth_token');
+    const isOldLogin = savedToken && error.config?.headers?.Authorization !== `Bearer ${savedToken}`;
+
+    if (error.response?.status === 401 && !isOldLogin) {
       console.log('🔒 Unauthorized - redirecting to login');
       localStorage.removeItem('auth_token');
       localStorage.removeItem('authToken'); // ✅ Added this line

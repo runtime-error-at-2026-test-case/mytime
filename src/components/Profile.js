@@ -11,6 +11,7 @@ import UserLink from './UserLink';
 import PostOwnerActions from './PostOwnerActions';
 import Avatar from './Avatar';
 import EditProfileModal from './EditProfileModal';
+import SecurityModal from './SecurityModal';
 import PostImages from './PostImages';
 import { Lock } from 'lucide-react';
 
@@ -24,6 +25,7 @@ const Profile = () => {
   // State management
   const [profileUser, setProfileUser] = useState(null);
   const [editingProfile, setEditingProfile] = useState(false);
+  const [securityOpen, setSecurityOpen] = useState(false);
   const [isFollowing, setIsFollowing] = useState(false);
   // Profiles are private: 'none' | 'pending' | 'accepted', and whether posts can be shown
   const [followStatus, setFollowStatus] = useState('none');
@@ -108,6 +110,7 @@ const Profile = () => {
   };
 
   const closeProfileEditor = useCallback(() => setEditingProfile(false), []);
+  const closeSecurity = useCallback(() => setSecurityOpen(false), []);
 
   // Show the saved profile everywhere: here, on the user's posts and in the feed
   const handleProfileSaved = (savedUser) => {
@@ -291,14 +294,22 @@ const Profile = () => {
             </div>
           </div>
 
-          {/* Edit Profile Button - Only visible on own profile */}
+          {/* Edit Profile and security buttons - Only visible on own profile */}
           {isOwnProfile && (
-            <button
-              onClick={() => setEditingProfile(true)}
-              className="mt-4 btn-cosmic px-4 py-2 rounded-full"
-            >
-              Edit Profile
-            </button>
+            <div className="mt-4 flex flex-wrap gap-3">
+              <button
+                onClick={() => setEditingProfile(true)}
+                className="btn-cosmic px-4 py-2 rounded-full"
+              >
+                Edit Profile
+              </button>
+              <button
+                onClick={() => setSecurityOpen(true)}
+                className="px-4 py-2 rounded-full border border-white/15 text-slate-200 hover:bg-white/5"
+              >
+                Password & security
+              </button>
+            </div>
           )}
           </div>
         </div>
@@ -399,6 +410,8 @@ const Profile = () => {
       {editingProfile && profileUser && (
         <EditProfileModal user={profileUser} onClose={closeProfileEditor} onSaved={handleProfileSaved} />
       )}
+
+      {securityOpen && isOwnProfile && <SecurityModal onClose={closeSecurity} />}
 
       {/* Follow Modal Popup */}
       <FollowModal

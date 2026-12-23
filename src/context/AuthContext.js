@@ -19,16 +19,20 @@ export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(localStorage.getItem('auth_token'));
   const [loading, setLoading] = useState(true);
 
-  const logout = useCallback(() => {
-    const oldToken = localStorage.getItem('auth_token');
-
-    // Clear this browser first, so a slow or failed request can't leave the
-    // login or the private feed behind for the next person
+  const clearLogin = useCallback(() => {
     localStorage.removeItem('auth_token');
     localStorage.removeItem('user');
     queryClient.clear();
     setToken(null);
     setUser(null);
+  }, [queryClient]);
+
+  const logout = useCallback(() => {
+    const oldToken = localStorage.getItem('auth_token');
+
+    // Clear this browser first, so a slow or failed request can't leave the
+    // login or the private feed behind for the next person
+    clearLogin();
 
     // Then end the login on the server too. The token is passed by hand because
     // it is no longer saved.
@@ -36,7 +40,14 @@ export const AuthProvider = ({ children }) => {
       api.post('/logout', null, { headers: { Authorization: `Bearer ${oldToken}` } })
         .catch(error => console.error('Logout API call failed', error));
     }
-  }, [queryClient]);
+  }, [clearLogin]);
+
+  // Here the server goes first: if it can't be reached, the other devices are
+  // still logged in and the user has to know that
+  const logoutEverywhere = async () => {
+    await api.post('/logout-everywhere');
+    clearLogin();
+  };
 
   useEffect(() => {
     // Check if we have a token on app start
@@ -83,6 +94,7 @@ export const AuthProvider = ({ children }) => {
     token,
     login,
     logout,
+    logoutEverywhere,
     updateUser,
     loading
   };

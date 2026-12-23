@@ -47,6 +47,22 @@ test('logout clears the login and the saved feed at once, even if the server nev
   expect(api.post).toHaveBeenCalledWith('/logout', null, { headers: { Authorization: 'Bearer token-one' } });
 });
 
+test('log out everywhere clears this browser only after the server has ended the logins', async () => {
+  start();
+  await screen.findByText('one');
+
+  api.post.mockRejectedValueOnce(new Error('offline'));
+  await act(async () => { await expect(auth.logoutEverywhere()).rejects.toThrow('offline'); });
+  expect(localStorage.getItem('auth_token')).toBe('token-one');
+  expect(screen.getByText('one')).toBeInTheDocument();
+
+  api.post.mockResolvedValueOnce({});
+  await act(async () => { await auth.logoutEverywhere(); });
+  expect(api.post).toHaveBeenLastCalledWith('/logout-everywhere');
+  expect(localStorage.getItem('auth_token')).toBeNull();
+  expect(screen.getByText('nobody')).toBeInTheDocument();
+});
+
 test('logging in never shows data saved for another account', async () => {
   const queryClient = start();
   await screen.findByText('one');
