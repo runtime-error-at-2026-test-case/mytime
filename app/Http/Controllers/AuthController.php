@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\ImageStore;
 use App\Services\LoginThrottle;
+use App\Services\VisitorAddress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Hash;
@@ -16,22 +17,6 @@ class AuthController extends Controller
 {
     // Hash of a random string nobody knows; only used to keep timing equal for unknown accounts.
     private const DUMMY_HASH = '$2y$12$Ww2ugQeRLvaaNj4lnlRFl..Cnc8.mXspDOBg6TISnk1NlFw/FFOaa';
-
-    // On Render, Cloudflare sits in front and sets CF-Connecting-IP to the real
-    // visitor address; it rejects requests that try to supply this header
-    // themselves. X-Forwarded-For can be faked by the visitor and $request->ip()
-    // is Render's internal address, so neither is used. Locally there is no
-    // Cloudflare, so fall back to the direct connection address.
-    private function visitorIp(Request $request): ?string
-    {
-        $cf = $request->headers->get('CF-Connecting-IP');
-
-        if ($cf && filter_var($cf, FILTER_VALIDATE_IP)) {
-            return $cf;
-        }
-
-        return $request->server('REMOTE_ADDR');
-    }
 
     private function lockedResponse(int $seconds)
     {
@@ -93,7 +78,7 @@ class AuthController extends Controller
             'password' => 'required',
         ]);
 
-        $throttle = new LoginThrottle((string) $request->login, $this->visitorIp($request));
+        $throttle = new LoginThrottle((string) $request->login, VisitorAddress::of($request));
 
         // Checked before the password, so even the right password waits out a block.
         if ($seconds = $throttle->secondsLocked()) {

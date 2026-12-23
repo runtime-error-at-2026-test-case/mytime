@@ -18,6 +18,9 @@ return Application::configure(basePath: dirname(__DIR__))
         '*',
     ]);
     
+    // Request limit for every API route; the numbers are in AppServiceProvider
+    $middleware->throttleApi();
+
     // Enable CORS for all routes (make sure this line exists)
     $middleware->append(\Illuminate\Http\Middleware\HandleCors::class);
 })

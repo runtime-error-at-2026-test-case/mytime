@@ -5,21 +5,27 @@ namespace App\Services;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * Login lockout with a sliding window, at two levels:
+ * Login lockout with a sliding window, at three levels:
  *
  *  - Per account + network address: PAIR_MAX failures within WINDOW_SECONDS
  *    blocks that account from that address for LOCK_SECONDS.
  *  - Per account, any address: ACCOUNT_MAX failures within WINDOW_SECONDS
  *    blocks that account everywhere for LOCK_SECONDS. This backstop holds even
  *    if an attacker rotates or fakes addresses.
+ *  - Per network address, any account: NETWORK_MAX failures within
+ *    WINDOW_SECONDS blocks logins from that address for LOCK_SECONDS. This stops
+ *    one common password being tried on many accounts. It is higher than the
+ *    others because a school or phone network can share one address.
  *
- * A successful login clears the failure counts (not an active block).
+ * A successful login clears the first two counts (not an active block). The
+ * network count stays, or an attacker could reset it with their own account.
  * Keys are hashed, so the cache never holds a username, email or IP in plain text.
  */
 class LoginThrottle
 {
     public const PAIR_MAX = 5;
     public const ACCOUNT_MAX = 20;
+    public const NETWORK_MAX = 30;
     public const WINDOW_SECONDS = 300;   // 5 minutes, sliding
     public const LOCK_SECONDS = 300;     // 5 minutes
 
@@ -33,6 +39,7 @@ class LoginThrottle
         $this->scopes = [
             'pair:' . hash('sha256', $account . '|' . ($ip ?? 'unknown')) => self::PAIR_MAX,
             'acct:' . hash('sha256', $account) => self::ACCOUNT_MAX,
+            'net:' . hash('sha256', VisitorAddress::network($ip)) => self::NETWORK_MAX,
         ];
     }
 
@@ -64,7 +71,9 @@ class LoginThrottle
     public function clear(): void
     {
         foreach (array_keys($this->scopes) as $key) {
-            Cache::forget('login_fail:' . $key);
+            if (! str_starts_with($key, 'net:')) {
+                Cache::forget('login_fail:' . $key);
+            }
         }
     }
 

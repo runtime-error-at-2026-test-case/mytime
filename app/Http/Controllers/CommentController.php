@@ -8,9 +8,16 @@ use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class CommentController extends Controller
 {
+    // The site shows six levels of replies (maxDepth in Comment.js)
+    private const MAX_DEPTH = 6;
+    private const MAX_PER_POST = 2000;
+    // Lower than the post's limit, so one person can't use up everyone's space
+    private const MAX_PER_USER = 200;
+
     public function index(Post $post)
     {
         // Get ALL comments for this post (not just top-level)
@@ -19,7 +26,7 @@ class CommentController extends Controller
             ->get();
     
         // Build nested structure
-        $nestedComments = $this->buildNestedComments($comments);
+        $nestedComments = $this->buildNestedComments($comments->groupBy(fn ($c) => $c->parent_id ?? 0));
     
         return response()->json($nestedComments);
     }
@@ -36,6 +43,8 @@ class CommentController extends Controller
             Rule::exists('comments', 'id')->where('post_id', $post->id),
         ],
     ]);
+
+    $this->ensureRoomFor($request, $post);
 
     try {
         $comment = Comment::create([
@@ -94,20 +103,39 @@ class CommentController extends Controller
         return response()->json($comments);
     }
 
-    // Private method to build nested comments structure
-    private function buildNestedComments($comments, $parentId = null)
+    // Without these limits one person could make a post's comments too deep or too
+    // many to load, for everyone who can see the post.
+    private function ensureRoomFor(Request $request, Post $post): void
     {
-        $result = [];
-    
-        foreach ($comments as $comment) {
-            if ($comment->parent_id == $parentId) {
-                // Clone the comment to avoid reference issues
-                $nestedComment = clone $comment;
-                $nestedComment->replies = $this->buildNestedComments($comments, $comment->id);
-                $result[] = $nestedComment;
+        $parents = $post->comments()->pluck('parent_id', 'id');
+
+        if ($parents->count() >= self::MAX_PER_POST) {
+            throw ValidationException::withMessages(['content' => 'This post has reached its comment limit.']);
+        }
+
+        if ($post->comments()->where('user_id', $request->user()->id)->count() >= self::MAX_PER_USER) {
+            throw ValidationException::withMessages(['content' => 'You have reached your comment limit on this post.']);
+        }
+
+        $depth = 1;
+        for ($id = $request->input('parent_id'); $id; $id = $parents[$id] ?? null) {
+            if (++$depth > self::MAX_DEPTH) {
+                throw ValidationException::withMessages(['parent_id' => 'This conversation is too deep. Please reply to an earlier comment.']);
             }
         }
-    
+    }
+
+    // $byParent: the post's comments grouped by the comment they answer (0 = none),
+    // so each comment is looked at once however many there are
+    private function buildNestedComments($byParent, $parentId = 0)
+    {
+        $result = [];
+
+        foreach ($byParent[$parentId] ?? [] as $comment) {
+            $comment->replies = $this->buildNestedComments($byParent, $comment->id);
+            $result[] = $comment;
+        }
+
         return $result;
     }
 }

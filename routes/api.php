@@ -13,8 +13,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 // Public Routes
-Route::post('/register', [AuthController::class, 'register']);
-Route::post('/login', [AuthController::class, 'login'])->name('login');
+Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:register');
+Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:login')->name('login');
 
 
 // User profile route (public - so anyone can view profiles)
@@ -50,7 +50,7 @@ Route::get('/users/{identifier}/profile', function (Request $request, $identifie
 Route::middleware('auth:sanctum')->group(function () {
     // Auth Routes
     Route::post('/logout', [AuthController::class, 'logout']);
-    Route::post('/profile/update', [AuthController::class, 'updateProfile']);
+    Route::post('/profile/update', [AuthController::class, 'updateProfile'])->middleware('throttle:uploads');
     Route::get('/user', function (Request $request) {
         return $request->user()->makeVisible('email');
     });
@@ -63,7 +63,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Post Routes - UPDATED: Now handles image uploads directly
     Route::apiResource('/posts', PostController::class)
-        ->middlewareFor('show', EnsurePostVisible::class);
+        ->middlewareFor('show', EnsurePostVisible::class)
+        ->middlewareFor(['store', 'update'], 'throttle:uploads');
 
     // Like Routes
     Route::post('/posts/{post}/like', [LikeController::class, 'togglePostLike'])->middleware(EnsurePostVisible::class);
@@ -73,7 +74,7 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Comment Routes
     Route::get('/posts/{post}/comments', [CommentController::class, 'index'])->middleware(EnsurePostVisible::class);
-    Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->middleware(EnsurePostVisible::class);
+    Route::post('/posts/{post}/comments', [CommentController::class, 'store'])->middleware([EnsurePostVisible::class, 'throttle:comments']);
     Route::delete('/comments/{comment}', [CommentController::class, 'destroy']);
     Route::get('/user/comments', [CommentController::class, 'userComments']);
     Route::get('/users/{user}/comments', [CommentController::class, 'userCommentsById']);
@@ -99,5 +100,5 @@ Route::middleware('auth:sanctum')->group(function () {
 
     // Image Upload Route - KEPT FOR BACKWARD COMPATIBILITY (optional)
     // You can keep this if other parts of your app still use separate image uploads
-    Route::post('/upload-image', [CloudinaryController::class, 'uploadImage']);
+    Route::post('/upload-image', [CloudinaryController::class, 'uploadImage'])->middleware('throttle:uploads');
 });
