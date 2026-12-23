@@ -47,7 +47,9 @@ return [
     |
     */
 
-    'expiration' => null,
+    // Minutes until a login ends and the password is needed again (30 days),
+    // counted from the login itself, so using a stolen one can't keep it alive
+    'expiration' => 60 * 24 * 30,
 
     /*
     |--------------------------------------------------------------------------

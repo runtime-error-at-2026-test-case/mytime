@@ -64,6 +64,9 @@ class AppServiceProvider extends ServiceProvider
             ]
             : Limit::none());
 
+        // Counts every try, so a burst can't slip in before the 5-try block has counted it
+        RateLimiter::for('password', fn (Request $r) => Limit::perMinute(10)->by($account($r))->response($tooMany));
+
         RateLimiter::for('comments', fn (Request $r) => Limit::perMinute(20)->by($account($r))->response($tooMany));
     }
 }

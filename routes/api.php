@@ -50,6 +50,8 @@ Route::get('/users/{identifier}/profile', function (Request $request, $identifie
 Route::middleware('auth:sanctum')->group(function () {
     // Auth Routes
     Route::post('/logout', [AuthController::class, 'logout']);
+    Route::post('/logout-everywhere', [AuthController::class, 'logoutEverywhere']);
+    Route::post('/password', [AuthController::class, 'changePassword'])->middleware('throttle:password');
     Route::post('/profile/update', [AuthController::class, 'updateProfile'])->middleware('throttle:uploads');
     Route::get('/user', function (Request $request) {
         return $request->user()->makeVisible('email');

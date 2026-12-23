@@ -8,6 +8,7 @@ use App\Services\LoginThrottle;
 use App\Services\VisitorAddress;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
@@ -124,6 +125,64 @@ class AuthController extends Controller
     {
         $request->user()->currentAccessToken()->delete();
         return response()->json(['message' => 'Logged out successfully']);
+    }
+
+    // Ends every login of this user, on this device too
+    public function logoutEverywhere(Request $request)
+    {
+        $request->user()->tokens()->delete();
+
+        return response()->json(['message' => 'Logged out on all devices.']);
+    }
+
+    public function changePassword(Request $request)
+    {
+        $request->validate([
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|confirmed|different:current_password',
+        ], [
+            'password.different' => 'The new password must be different from the current one.',
+        ]);
+
+        $user = $request->user();
+
+        // Same 5-try block as the login page, so a stolen login can't be used to
+        // guess the password. Counted apart from it: the key is made with the app's
+        // secret, so nobody can block it by typing it as a username.
+        $key = hash_hmac('sha256', 'change-password|' . $user->id, config('app.key'));
+        $throttle = new LoginThrottle($key, VisitorAddress::of($request));
+
+        if ($seconds = $throttle->secondsLocked()) {
+            return $this->lockedResponse($seconds);
+        }
+
+        if (! Hash::check($request->current_password, $user->password)) {
+            if ($seconds = $throttle->recordFailure()) {
+                return $this->lockedResponse($seconds);
+            }
+
+            throw ValidationException::withMessages([
+                'current_password' => ['The current password is incorrect.'],
+            ]);
+        }
+
+        $throttle->clear();
+
+        // Every old login ends, including this device's: a copy of it could be in
+        // someone else's hands. This device carries on with a new one.
+        $token = DB::transaction(function () use ($user, $request) {
+            $user->update(['password' => Hash::make($request->password)]);
+            $user->tokens()->delete();
+
+            return $user->createToken('auth_token')->plainTextToken;
+        });
+
+        return response()->json([
+            'message' => 'Password changed.',
+            'user' => $user->makeVisible('email'),
+            'access_token' => $token,
+            'token_type' => 'Bearer',
+        ]);
     }
 
     public function updateProfile(Request $request, ImageStore $images)
