@@ -38,7 +38,7 @@ const Comment = ({ comment, postId, depth = 0, onCommentAdded, allComments = [] 
       }
     } catch (error) {
       console.error('Error posting reply:', error);
-      alert('Failed to post reply');
+      alert(error.response?.data?.message || 'Failed to post reply');
     } finally {
       setReplying(false);
     }

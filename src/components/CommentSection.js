@@ -56,7 +56,7 @@ const CommentSection = ({ postId, isOpen, onCommentAdded }) => {
         onCommentAdded();
       }
     } catch (error) {
-      setError('Failed to post comment');
+      setError(error.response?.data?.message || 'Failed to post comment');
       console.error('Error posting comment:', error);
     } finally {
       setLoading(false);

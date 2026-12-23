@@ -1,5 +1,6 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
 import axios from 'axios';
+import { useQueryClient } from '@tanstack/react-query';
 import api from '../services/api';
 
 const AuthContext = createContext();
@@ -13,9 +14,29 @@ export const useAuth = () => {
 };
 
 export const AuthProvider = ({ children }) => {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState(null);
   const [token, setToken] = useState(localStorage.getItem('auth_token'));
   const [loading, setLoading] = useState(true);
+
+  const logout = useCallback(() => {
+    const oldToken = localStorage.getItem('auth_token');
+
+    // Clear this browser first, so a slow or failed request can't leave the
+    // login or the private feed behind for the next person
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('user');
+    queryClient.clear();
+    setToken(null);
+    setUser(null);
+
+    // Then end the login on the server too. The token is passed by hand because
+    // it is no longer saved.
+    if (oldToken) {
+      api.post('/logout', null, { headers: { Authorization: `Bearer ${oldToken}` } })
+        .catch(error => console.error('Logout API call failed', error));
+    }
+  }, [queryClient]);
 
   useEffect(() => {
     // Check if we have a token on app start
@@ -41,9 +62,10 @@ export const AuthProvider = ({ children }) => {
       });
 
     return () => controller.abort();
-  }, [token]);
+  }, [token, logout]);
 
   const login = (userData, authToken) => {
+    queryClient.clear(); // never show data saved for another account
     localStorage.setItem('auth_token', authToken);
     localStorage.setItem('user', JSON.stringify(userData));
     setToken(authToken);
@@ -54,18 +76,6 @@ export const AuthProvider = ({ children }) => {
   const updateUser = (userData) => {
     localStorage.setItem('user', JSON.stringify(userData));
     setUser(userData);
-  };
-
-  const logout = () => {
-    // Call logout endpoint to revoke token on server side
-    api.post('/logout')
-      .catch(error => console.error('Logout API call failed', error))
-      .finally(() => {
-        localStorage.removeItem('auth_token');
-        localStorage.removeItem('user');
-        setToken(null);
-        setUser(null);
-      });
   };
 
   const value = {
